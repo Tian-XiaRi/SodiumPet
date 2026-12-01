@@ -29,42 +29,11 @@ import * as http from 'node:http'
 import { DESIGN_H, DESIGN_W, type PetConfig } from '../shared/petState'
 import { pickBark, pickClickBark, type BarkState } from '../shared/barks'
 import { ChatService } from './llm'
+import { configureMacOverlay, createMacMenuBarIcon, isMacOS, needsScreenRecordingPermission } from './platform/macos'
+import { configureAppPaths } from './platform/paths'
 import { chatEffect, suggestions } from '../shared/dialogue'
 
-// ---------------------------------------------------------------- 数据目录
-// 默认把「软件主体」放到 E:\SodiumPet，只有 Windows 临时/GPU 缓存留在 C 盘。
-// 沙箱里写不进去时，逐级回退，保证开发时也能跑。
-function resolveHome(): string {
-  const candidates = [
-    process.env.SODIUM_PET_HOME,
-    'E:\\SodiumPet',
-    path.dirname(app.getPath('exe')),
-    path.join(app.getPath('appData'), 'SodiumPet'),
-    path.join(app.getAppPath(), '.devdata')
-  ].filter(Boolean) as string[]
-
-  for (const dir of candidates) {
-    try {
-      fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
-      const probe = path.join(dir, 'data', '.probe')
-      fs.writeFileSync(probe, 'ok')
-      fs.unlinkSync(probe)
-      return dir
-    } catch {
-      // 试下一个
-    }
-  }
-  return app.getPath('userData')
-}
-
-const HOME = resolveHome()
-try {
-  app.setPath('userData', path.join(HOME, 'data'))
-  app.setPath('sessionData', path.join(HOME, 'cache'))
-  app.setPath('logs', path.join(HOME, 'logs'))
-} catch {
-  // 极端情况下继续用默认路径
-}
+const HOME = configureAppPaths()
 
 // ---------------------------------------------------------------- 自定义协议
 // pet://skins/<id>/...  -> <HOME>/skins（首次运行从内置皮肤播种）
@@ -346,6 +315,7 @@ function createWindow(): void {
     minimizable: false,
     fullscreenable: false,
     skipTaskbar: true,
+    acceptFirstMouse: true,
     hasShadow: false,
     alwaysOnTop: true,
     webPreferences: {
@@ -357,14 +327,16 @@ function createWindow(): void {
   })
 
   mainWindow.setAlwaysOnTop(true, 'screen-saver')
-  mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  if (isMacOS) configureMacOverlay(mainWindow)
+  else mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
 
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
 
   mainWindow.once('ready-to-show', () => {
     // 系统 DPI 缩放可能被带进页面，强制 1:1，避免内容被放大/裁切
     mainWindow?.webContents.setZoomFactor(1)
-    mainWindow?.show()
+    if (isMacOS) mainWindow?.showInactive()
+    else mainWindow?.show()
     mainWindow?.setAlwaysOnTop(true, 'screen-saver')
   })
 
@@ -713,6 +685,7 @@ function createBubbleWindow(): void {
   })
   bubbleWindow.setIgnoreMouseEvents(true, { forward: true })
   bubbleWindow.setAlwaysOnTop(true, 'screen-saver')
+  configureMacOverlay(bubbleWindow)
   bubbleWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'bubble' }
   })
@@ -881,8 +854,8 @@ async function captureScreenDataUrl(): Promise<string> {
       types: ['screen'],
       thumbnailSize: { width: 1280, height: 720 }
     })
-    if (!sources.length) return ''
-    const img = sources[0].thumbnail
+    const img = sources[0]?.thumbnail
+    if (!img || img.isEmpty() || needsScreenRecordingPermission()) return ''
     return 'data:image/png;base64,' + img.toPNG().toString('base64')
   } catch (err) {
     console.warn('[screen] 截屏失败', err)
@@ -1060,6 +1033,7 @@ function createMenuWindow(): void {
     }
   })
   menuWindow.setAlwaysOnTop(true, 'screen-saver')
+  configureMacOverlay(menuWindow)
   menuWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'menu' }
   })
@@ -1237,6 +1211,7 @@ function createLyricWindow(): void {
     }
   })
   lyricWindow.setAlwaysOnTop(true, 'screen-saver')
+  configureMacOverlay(lyricWindow)
   lyricWindow.setIgnoreMouseEvents(false)
   lyricWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'lyric' }
@@ -1516,6 +1491,7 @@ function createChatBar(): void {
     transparent: true,
     resizable: false,
     skipTaskbar: true,
+    acceptFirstMouse: true,
     hasShadow: false,
     alwaysOnTop: true,
     webPreferences: {
@@ -1526,6 +1502,7 @@ function createChatBar(): void {
     }
   })
   chatBar.setAlwaysOnTop(true, 'screen-saver')
+  configureMacOverlay(chatBar)
   chatBar.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'chat' }
   })
@@ -1608,8 +1585,16 @@ function createPanel(tab?: string, arg?: string): void {
 }
 
 // ---------------------------------------------------------------- 托盘
+function togglePetVisibility(): void {
+  if (!mainWindow) return
+  if (mainWindow.isVisible()) mainWindow.hide()
+  else if (isMacOS) mainWindow.showInactive()
+  else mainWindow.show()
+}
+
 function createTray(): void {
-  tray = new Tray(buildTrayIcon())
+  const icon = buildTrayIcon()
+  tray = new Tray(isMacOS ? createMacMenuBarIcon(icon) : icon)
   tray.setToolTip('小钠 · 桌宠')
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -1619,11 +1604,7 @@ function createTray(): void {
       },
       {
         label: '显示 / 隐藏',
-        click: () => {
-          if (!mainWindow) return
-          if (mainWindow.isVisible()) mainWindow.hide()
-          else mainWindow.show()
-        }
+        click: togglePetVisibility
       },
       { type: 'separator' },
       {
@@ -1640,11 +1621,7 @@ function createTray(): void {
       }
     ])
   )
-  tray.on('click', () => {
-    if (!mainWindow) return
-    if (mainWindow.isVisible()) mainWindow.hide()
-    else mainWindow.show()
-  })
+  if (!isMacOS) tray.on('click', togglePetVisibility)
 }
 
 // ---------------------------------------------------------------- IPC
@@ -1761,9 +1738,13 @@ function registerIpc(): void {
       if (visionM || screenM) {
         const dataUrl = screenM ? await captureScreenDataUrl() : imageToDataUrl(lastImagePath)
         if (!dataUrl) {
-          reply = screenM
-            ? '（挠头）截不到屏幕诶…… (・_・;)'
-            : '（歪头）还没有图哦，先把图片拖到我身上，再说「识图」~'
+          if (screenM && needsScreenRecordingPermission()) {
+            reply = '（挠头）请在「系统设置 → 隐私与安全性」里开启小钠的屏幕录制权限，再重新启动小钠。'
+          } else {
+            reply = screenM
+              ? '（挠头）截不到屏幕诶…… (・_・;)'
+              : '（歪头）还没有图哦，先把图片拖到我身上，再说「识图」~'
+          }
           bubbleStreamChunk(reply)
         } else {
           try {
@@ -2309,6 +2290,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     console.log('[pet] home =', HOME)
+    if (isMacOS) app.setActivationPolicy('accessory')
     registerProtocol()
     registerIpc()
     createWindow()
@@ -2347,7 +2329,8 @@ if (!gotLock) {
     }, 50)
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (isMacOS && mainWindow) mainWindow.showInactive()
+      else if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
 
