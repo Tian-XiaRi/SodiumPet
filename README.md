@@ -9,6 +9,17 @@
 > 内置角色「小钠」= 钠（Na）拟人，来自 EL-Cross-Lab。也支持导入任意 Live2D 模型，并按「普通桌宠」风格使用。
 > **仓库**：GitHub（主）<https://github.com/Tian-XiaRi/SodiumPet> · Gitee 国内镜像 <https://gitee.com/TianXiaRi/sodium-pet> · 欢迎 PR / issue
 
+## 平台支持
+
+| 平台 | 状态 | 仓库 |
+|---|---|---|
+| Windows 10/11 | 官方版本，本仓库 | 就是这里 |
+| Linux（X11 / Wayland） | 社区移植版（XWayland + KDE 全局光标桥接 + 安装脚本） | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) |
+
+> **Linux 版说明**：由社区基于本仓库移植，新增 Linux 桌面支持——默认通过 XWayland 保留透明置顶 / 拖拽 / 鼠标穿透，KDE Plasma 下用 KWin 脚本桥接全局光标，附 `scripts/linux/install.sh` 一键安装与自启动。本仓库保持 Windows 官方版本；Linux 相关问题请到该移植仓库提 issue。
+>
+> 欢迎把自己的移植 / 分支告诉我，我会加进这张表（请注明基于的 commit 与许可）。
+
 ## 功能一览
 
 - **Live2D 立绘**：透明置顶窗口、拖动、摸头、视线跟随、双击/右键菜单
