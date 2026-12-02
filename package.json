@@ -2,7 +2,7 @@
   "name": "xiaona-pet",
   "version": "0.1.0",
   "private": true,
-  "description": "小钠 · 化学元素拟人桌宠（Electron）",
+  "description": "\u5c0f\u94a0 \u00b7 \u5316\u5b66\u5143\u7d20\u62df\u4eba\u684c\u5ba0\uff08Electron\uff09",
   "main": "out/main/index.js",
   "scripts": {
     "build:main": "tsc -p tsconfig.main.json",
@@ -75,5 +75,10 @@
         "to": "stickers"
       }
     ]
+  },
+  "overrides": {
+    "pixi-live2d-display": {
+      "gh-pages": "5.0.0"
+    }
   }
 }
