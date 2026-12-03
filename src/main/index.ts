@@ -133,7 +133,27 @@ function resolveHome(): string {
   const legacySaves = [legacyWinDir, appDataDir].filter(hasExistingSave)
   const marker = readDataDirMarker()
 
+  const installedMarker = isWin && app.isPackaged && fs.existsSync(path.join(exeDir, 'installed.marker'))
+  // 安装版：数据放 %APPDATA%，安装目录只放程序，覆盖安装和卸载都不会动存档
+  if (installedMarker) {
+    if (!hasExistingSave(appDataDir) && hasExistingSave(exeDir)) {
+      try {
+        fs.mkdirSync(appDataDir, { recursive: true })
+        for (const sub of ['data', 'skins', 'save', 'cache']) {
+          const src = path.join(exeDir, sub)
+          if (fs.existsSync(src)) {
+            fs.cpSync(src, path.join(appDataDir, sub), { recursive: true, force: true })
+          }
+        }
+        console.log('[pet] 安装版：已把安装目录的数据迁移到', appDataDir)
+      } catch (err) {
+        console.warn('[pet] 数据迁移失败，继续用安装目录', err)
+      }
+    }
+  }
+
   const candidates: string[] = [process.env.SODIUM_PET_HOME as string, marker]
+  if (installedMarker) candidates.push(appDataDir)
   if (!app.isPackaged && isWin) candidates.push(legacyWinDir)
 
   if (isWin && app.isPackaged) {
@@ -916,6 +936,36 @@ function createWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+  })
+}
+
+let previewWindow: BrowserWindow | null = null
+function openSkinPreview(skinId: string): void {
+  if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close()
+  previewWindow = new BrowserWindow({
+    width: 300,
+    height: 640,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  hardenWindow(previewWindow)
+  previewWindow.setAlwaysOnTop(true, 'screen-saver')
+  previewWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
+    query: { view: 'preview', skin: skinId }
+  })
+  previewWindow.once('ready-to-show', () => previewWindow?.show())
+  previewWindow.on('closed', () => {
+    previewWindow = null
   })
 }
 
@@ -2708,6 +2758,33 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:hotkey:get', () => petHotkey)
   guardedHandle(ipcMain, 'pet:skins:repair', () => ensureSkins(true))
   guardedHandle(ipcMain, 'pet:flavor:get', () => currentFlavor())
+  guardedOn(ipcMain, 'pet:skin:preview', (_e, id: string) => openSkinPreview(String(id)))
+  guardedHandle(ipcMain, 'pet:update:check', async () => {
+    try {
+      const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {
+        headers: { 'User-Agent': 'SodiumPet', Accept: 'application/vnd.github+json' }
+      })
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status }
+      const data = (await res.json()) as { tag_name?: string; html_url?: string }
+      const latest = String(data.tag_name || '').replace(/^v/, '')
+      const current = app.getVersion()
+      const cmp = (a: string, b: string): number => {
+        const pa = a.split('.').map((x) => parseInt(x, 10) || 0)
+        const pb = b.split('.').map((x) => parseInt(x, 10) || 0)
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const d = (pa[i] || 0) - (pb[i] || 0)
+          if (d !== 0) return d
+        }
+        return 0
+      }
+      return { ok: true, current, latest, url: data.html_url || '', newer: cmp(latest, current) > 0 }
+    } catch (err) {
+      return { ok: false, error: String(err) }
+    }
+  })
+  guardedOn(ipcMain, 'pet:update:open', (_e, url: string) => {
+    if (/^https:\/\/github\.com\//.test(String(url))) void shell.openExternal(String(url))
+  })
   guardedHandle(ipcMain, 'pet:event:preview', (_e, id: string) => {
     const ev = getCustomEvents().find((x) => x.id === String(id))
     if (!ev) return { ok: false, error: '找不到这个事件' }
@@ -3054,6 +3131,40 @@ if (!gotLock) {
     scheduleSuggestions()
     scheduleEvents()
     startCustomEventLoop()
+    // 启动后自动检查一次更新（同一版本只提醒一次）
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {
+            headers: { 'User-Agent': 'SodiumPet', Accept: 'application/vnd.github+json' }
+          })
+          if (!res.ok) return
+          const data = (await res.json()) as { tag_name?: string }
+          const latest = String(data.tag_name || '').replace(/^v/, '')
+          const cur = app.getVersion()
+          const cmp = (a: string, b: string): number => {
+            const pa = a.split('.').map((x) => parseInt(x, 10) || 0)
+            const pb = b.split('.').map((x) => parseInt(x, 10) || 0)
+            for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+              const dd = (pa[i] || 0) - (pb[i] || 0)
+              if (dd !== 0) return dd
+            }
+            return 0
+          }
+          if (!latest || cmp(latest, cur) <= 0) return
+          const flag = path.join(HOME, 'data', 'update-notified.txt')
+          try {
+            if (fs.readFileSync(flag, 'utf8').trim() === latest) return
+          } catch {
+            /* 首次 */
+          }
+          fs.writeFileSync(flag, latest, 'utf8')
+          say('（凑近一点）我听说新版本 v' + latest + ' 可以更新啦，去设置里点「检查更新」就好~', 8000)
+        } catch {
+          /* 离线忽略 */
+        }
+      })()
+    }, 12_000)
     startMusicServer()
 
     // 皮肤目录扫描：手动放入的模型自动生成预设

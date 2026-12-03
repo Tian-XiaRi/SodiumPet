@@ -26,6 +26,7 @@ export default function App(): React.ReactElement {
   const dragRef = useRef({ active: false, moved: false, sx: 0, sy: 0 })
   const draggingRef = useRef(false)
   const lastMoodRef = useRef<string>('')
+  const previewSkin = new URLSearchParams(window.location.search).get('skin')
 
   useEffect(() => {
     let disposed = false
@@ -36,7 +37,7 @@ export default function App(): React.ReactElement {
         const latest = (await a?.getConfig()) ?? cfgRef.current
         cfgRef.current = latest
         setCfg(latest)
-        const skinId = latest.currentSkin || 'xiaona'
+        const skinId = previewSkin || latest.currentSkin || 'xiaona'
         const baseUrl = petAsset(`pet://skins/${skinId}/`)
         let res = await fetch(`${baseUrl}skin.json`)
         if (!res.ok) {
@@ -153,6 +154,7 @@ export default function App(): React.ReactElement {
   }, [])
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>): void {
+    if (previewSkin) return
     if (e.button !== 0) return
     // 遇水危机：点击 = 擦干
     if (eventInfo) {

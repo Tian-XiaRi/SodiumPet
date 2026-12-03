@@ -1089,6 +1089,29 @@ export default function Panel(): React.ReactElement {
                     {!isAndroid && (
                       <>
                         <div className="toggle-row">
+                          <span>版本更新</span>
+                          <button
+                            className="mini"
+                            onClick={() => {
+                              void api()
+                                ?.checkUpdate?.()
+                                .then((r) => {
+                                  if (!r || !r.ok) {
+                                    setToast('检查失败：' + (r?.error || '网络错误'))
+                                  } else if (r.newer) {
+                                    setToast(`发现新版本 v${r.latest}，正在打开发布页…`)
+                                    window.setTimeout(() => api()?.openUpdate(r.url || ''), 1200)
+                                  } else {
+                                    setToast(`已是最新版本 v${r.current}`)
+                                  }
+                                  window.setTimeout(() => setToast(''), 2600)
+                                })
+                            }}
+                          >
+                            检查更新
+                          </button>
+                        </div>
+                        <div className="toggle-row">
                           <span>开机自启</span>
                           <input
                             type="checkbox"
@@ -1357,6 +1380,9 @@ export default function Panel(): React.ReactElement {
                               {s.active && <span className="count">（当前）</span>}
                             </div>
                           </div>
+                          <button className="mini" onClick={() => api()?.previewSkin(s.id)}>
+                            预览
+                          </button>
                           <button
                             className="mini"
                             disabled={s.active}

@@ -1,6 +1,6 @@
 {
   "name": "xiaona-pet",
-  "version": "0.1.12",
+  "version": "0.2.1",
   "private": true,
   "description": "小钠 · 化学元素拟人 Live2D 桌宠（Windows / Linux / macOS）",
   "main": "out/main/index.js",
@@ -20,7 +20,8 @@
     "dist:win": "npm run pack && node scripts/make-zip.mjs",
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
-    "postinstall": "node scripts/ensure-electron.mjs"
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "dist:nsis": "npm run pack && electron-builder --win nsis --x64 --prepackaged release/win-unpacked"
   },
   "dependencies": {},
   "devDependencies": {
@@ -125,6 +126,17 @@
       ],
       "icon": "assets/icon.png",
       "category": "public.app-category.entertainment"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SodiumPet",
+      "artifactName": "SodiumPet-${version}-setup.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
     }
   }
 }
