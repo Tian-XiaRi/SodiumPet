@@ -67,6 +67,8 @@ export default function Detail(): React.ReactElement {
   const birthdayEditing = useRef(false)
   const [levels, setLevels] = useState<CatalogLevels>({})
   const [selZ, setSelZ] = useState(1)
+  const [elementQuery, setElementQuery] = useState('')
+  const infoRequest = useRef(0)
   const [info, setInfo] = useState('')
   const [infoLoading, setInfoLoading] = useState(false)
   const [normalSel, setNormalSel] = useState(1)
@@ -107,10 +109,17 @@ export default function Detail(): React.ReactElement {
         .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
         .catch(() => setFlavor('chemistry'))
     })
+    const offConfig = a?.onConfig(c => {
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
+    })
+    const offFlavor = a?.onFlavor(f => setFlavor(f === 'normal' ? 'normal' : 'chemistry'))
     const offCat = a?.onCatalogChanged(() => window.location.reload())
     return () => {
       off?.()
       offCat?.()
+      offConfig?.()
+      offFlavor?.()
     }
   }, [])
 
@@ -161,6 +170,17 @@ export default function Detail(): React.ReactElement {
   }, [state, flavor])
 
   const filtered = rows.filter((r) => !query || r.name.includes(query))
+  const search = elementQuery.trim().toLowerCase()
+  const elementMatches = search ? ELEMENTS.filter((el) =>
+    String(el.z) === search || el.symbol.toLowerCase().startsWith(search) || elementName(el.z).includes(search)
+  ) : []
+
+  function selectElement(z: number): void {
+    infoRequest.current++
+    setSelZ(z)
+    setInfo('')
+    setInfoLoading(false)
+  }
 
   if (!state) return <div className="detail">加载中…</div>
 
@@ -368,7 +388,7 @@ export default function Detail(): React.ReactElement {
             ] as const).map(([k, label]) => (
               <button
                 key={k}
-                className={'set-tab' + ((lvMode === k ? ' on' : '') ?? '')}
+                className={'set-tab' + (lvMode === k ? ' on' : '')}
                 onClick={() => setLvMode(k)}
               >
                 {label}
@@ -415,7 +435,19 @@ export default function Detail(): React.ReactElement {
             </div>
           ) : (
             <>
-              <div
+              <input type="search" className="text-input element-search" aria-label="查找元素"
+                placeholder="查找元素名称、符号或序号" value={elementQuery}
+                onChange={(e) => setElementQuery(e.target.value)} />
+              {search ? (
+                <div className="element-results">
+                  {elementMatches.map((el) => (
+                    <button className="mini" key={el.z} aria-pressed={el.z === selZ}
+                      onClick={() => selectElement(el.z)}>{el.z} · {elementName(el.z)} {el.symbol}</button>
+                  ))}
+                  {!elementMatches.length && <span className="empty">没有匹配的元素</span>}
+                </div>
+              ) : (
+              <div className="periodic-scroll" aria-label="元素周期表" tabIndex={0}><div
                 className="periodic"
                 style={{
                   background:
@@ -433,17 +465,16 @@ export default function Detail(): React.ReactElement {
                         'pt-cell block-' +
                         el.block +
                         (selZ === el.z ? ' on' : '') +
-                        (level % MAX_LEVEL === el.z ? ' cur' : '')
+                        ((level - 1) % MAX_LEVEL + 1 === el.z ? ' cur' : '')
                       }
                       style={{
                         gridRow: row,
                         gridColumn: col,
                         background: periodicCellColor(el, periodic)
                       }}
-                      onClick={() => {
-                        setSelZ(el.z)
-                        setInfo('')
-                      }}
+                      onClick={() => selectElement(el.z)}
+                      aria-pressed={el.z === selZ}
+                      aria-label={`${el.z} ${elementName(el.z)} ${el.symbol}`}
                       title={elementName(el.z)}
                     >
                       <span className="pt-z">{el.z}</span>
@@ -451,7 +482,8 @@ export default function Detail(): React.ReactElement {
                     </button>
                   )
                 })}
-              </div>
+              </div></div>
+              )}
 
               <div className="periodic-legend">
                 {periodicZoneList(periodic).map((z) => (
@@ -471,17 +503,22 @@ export default function Detail(): React.ReactElement {
                   <span className="muted">当前 Lv.{level}</span>
                   <button
                     className="mini"
+                    disabled={infoLoading}
                     onClick={() => {
+                      const request = ++infoRequest.current
                       setInfoLoading(true)
                       void api()
                         ?.getElementInfo(selZ, elementName(selZ), ELEMENTS[selZ - 1].symbol)
                         .then((r) => {
-                          setInfo(r.text)
-                          setInfoLoading(false)
+                          if (request === infoRequest.current) setInfo(r.text)
+                        }).catch(() => {
+                          if (request === infoRequest.current) setInfo('查询失败，请重试。')
+                        }).finally(() => {
+                          if (request === infoRequest.current) setInfoLoading(false)
                         })
                     }}
                   >
-                    {infoLoading ? '搜索中…' : '联网查元素特征'}
+                    {infoLoading ? '查询中…' : api()?.platform === 'android' ? '查看元素特征' : '联网查元素特征'}
                   </button>
                 </div>
                 <div className="element-desc">
@@ -504,10 +541,7 @@ export default function Detail(): React.ReactElement {
                     <div
                       className={'level-row' + (n === level ? ' on' : '')}
                       key={n}
-                      onClick={() => {
-                        setSelZ(((n - 1) % MAX_LEVEL) + 1)
-                        setInfo('')
-                      }}
+                      onClick={() => selectElement(((n - 1) % MAX_LEVEL) + 1)}
                     >
                       <div className="level-row-head">
                         <b>

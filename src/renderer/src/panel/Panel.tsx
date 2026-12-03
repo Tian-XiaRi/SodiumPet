@@ -25,7 +25,7 @@ import { petAsset } from '../platform/host'
 import { applyAppTheme, PALETTE_META, resolveTheme, type Palette, type ThemeMode } from '../platform/theme'
 import { Icon } from '../ui/Icon'
 import { iconUrl } from '../ui/iconUrl'
-import { elementOf, MAX_LEVEL } from '../../../shared/elements'
+import { elementOf, MAX_LEVEL, levelLabelWrapped } from '../../../shared/elements'
 import { ACHIEVEMENTS } from '../../../shared/achievements'
 import type { JobDef } from '../../../shared/petState'
 import {
@@ -38,7 +38,10 @@ import {
 } from '../../../shared/flavor'
 import type { FileMeta, PhotoMeta } from '../../../shared/media'
 import { DEFAULT_LLM, type LlmConfig, type PersonaCard } from '../../../shared/llm'
+import PhotoGrid from '../storage/PhotoGrid'
+import xiaonaPortrait from '../../../../assets/icon.png'
 import './panel.css'
+import './panel-home.css'
 
 const ORDER: StatKey[] = ['satiety', 'paraffin', 'electron', 'mood', 'oxidation', 'bond']
 const TABS = [
@@ -92,7 +95,6 @@ function displayName(name: string): string {
   return name.replace(/^\d+-/, '')
 }
 
-const PHOTO_CATS = ['默认', '表情', '纪念']
 
 const SET_SECTIONS = [
   { id: 'graphic', label: '图形' },
@@ -154,6 +156,9 @@ export default function Panel(): React.ReactElement {
     initialTab === 'detail' ? 'panel' : ((initialTab as TabId) || 'panel')
   )
   const [detail] = useState(initialTab === 'detail')
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const optionsRef = useRef<HTMLDivElement>(null)
+  const optionsTrigger = useRef<HTMLButtonElement>(null)
   const [toast, setToast] = useState('')
   const [now, setNow] = useState(Date.now())
   const [kind, setKind] = useState<JobDef['kind']>('work')
@@ -309,6 +314,7 @@ export default function Panel(): React.ReactElement {
     flavor === 'normal' ? NORMAL_CAT_LABELS[c] : CATEGORY_LABEL[c]
 
   function statusLine(): string {
+    if (!state) return ''
     if (flavor === 'normal') {
       if (job) return '工作中 · ' + jobName(job.id)
       const s = state.stats
@@ -348,6 +354,23 @@ export default function Panel(): React.ReactElement {
     applyAppTheme(cfg)
   }, [cfg])
 
+  useEffect(() => { setOptionsOpen(false) }, [tab])
+  useEffect(() => {
+    if (!optionsOpen) return
+    const outside = (e: PointerEvent) => {
+      if (!optionsRef.current?.contains(e.target as Node)) setOptionsOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOptionsOpen(false); optionsTrigger.current?.focus() }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [optionsOpen])
+
   if (!state) {
     return (
       <div
@@ -383,17 +406,43 @@ export default function Panel(): React.ReactElement {
     if (next) setCfg(next)
   }
 
+  const optionsTitle = tab === 'settings' ? '设置分类' : tab === 'interact' ? '互动分类' : '物品分类'
+  const optionsValue = tab === 'settings' ? SET_SECTIONS.find(s => s.id === setSec)?.label
+    : tab === 'interact' ? { work: '工作', study: '学习', play: '玩耍' }[kind]
+    : cat === 'all' ? '全部' : catLabel(cat)
+  function options(children: React.ReactNode, settings = false): React.ReactElement {
+    return (
+      <div className={'panel-options' + (optionsOpen ? ' expanded' : '')} ref={optionsRef}>
+        <button className="options-trigger" ref={optionsTrigger} aria-expanded={optionsOpen}
+          aria-controls="panel-options-list" onClick={() => setOptionsOpen(!optionsOpen)}>
+          {optionsTitle} · {optionsValue}<span aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
+        </button>
+        <aside id="panel-options-list" className={settings ? 'settings-side' : 'side'}
+          onClick={e => {
+            const button = (e.target as HTMLElement).closest('button')
+            if (button && !button.classList.contains('side-quit')) {
+              setOptionsOpen(false)
+              if (optionsOpen) optionsTrigger.current?.focus()
+            }
+          }}>{children}</aside>
+      </div>
+    )
+  }
+
   return (
     <div className="panel">
-      <header className="panel-head">
+      <header className={'panel-head' + (isAndroid && tab === 'panel' ? ' pet-overview' : '')}>
+        {isAndroid && tab === 'panel' && cfg?.currentSkin === 'xiaona' && (
+          <img className="care-portrait" src={state.sleeping ? petAsset('pet://stickers/11.2.png') : xiaonaPortrait} alt="" />
+        )}
         <div>
           <div className="panel-name">
             {state.name}{' '}
-            {flavor === 'normal' ? (
+            {isAndroid ? (cfg?.currentSkin === 'xiaona' && <span className="identity-symbol" aria-label="钠，原子序数 11"><small>11</small> Na</span>) : flavor === 'normal' ? (
               <span className="panel-lv-normal">Lv.{level}</span>
             ) : (
               <span className="panel-lv-wrap">
-                {level > MAX_LEVEL && <span className="panel-lv-prefix">118 Uuo</span>}
+                {level > MAX_LEVEL && <span className="panel-lv-prefix">{levelLabelWrapped(level).prefix}</span>}
                 <ElementBadge level={((level - 1) % MAX_LEVEL) + 1} />
               </span>
             )}
@@ -421,6 +470,13 @@ export default function Panel(): React.ReactElement {
       <div className="panel-body">
         {tab === 'panel' && (
           <>
+            {isAndroid && (
+              <div className="care-actions">
+                <button onClick={() => setTab('feed')}>投喂</button>
+                <button onClick={() => void call('pet')}>摸摸头</button>
+                <button onClick={() => setTab('interact')}>互动</button>
+              </div>
+            )}
             <div className="top-row">
               <span className="top-label">状态</span>
               <span className="money money-inline">{state.money}￥</span>
@@ -429,7 +485,7 @@ export default function Panel(): React.ReactElement {
               </button>
             </div>
             <div className="exp-row">
-              <span>经验</span>
+              <span>{isAndroid ? `Lv.${level}${flavor === 'chemistry' ? ' · ' + levelLabelWrapped(level).name + ' ' + levelLabelWrapped(level).symbol : ''} · 经验` : '经验'}</span>
               <span className="muted">{exp.cur}/{exp.need}</span>
             </div>
             <div className="bar exp-bar">
@@ -460,63 +516,26 @@ export default function Panel(): React.ReactElement {
             })}
             </div>
 
-            {false && (
-              <div className="detail-table">
-                <div className="detail-line detail-head">
-                  <span>记录</span>
-                  <span className="muted">次数</span>
-                </div>
-                {Object.entries(state.counters ?? {})
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 12)
-                  .map(([key, count]) => {
-                    const [kind, id] = key.split(':')
-                    const name =
-                      kind === 'use'
-                        ? ITEMS.find((i) => i.id === id)?.name ?? id
-                        : JOBS.find((j) => j.id === id)?.name ?? id
-                    return (
-                      <div className="detail-line" key={key}>
-                        <span>
-                          {kind === 'use' ? '使用 · ' : '完成 · '}
-                          {name}
-                        </span>
-                        <span className="muted">{count}</span>
+            <details className="achievement-section" open={isAndroid ? undefined : true}>
+              <summary>成就（{Object.keys(state.achievements ?? {}).length}/{ACHIEVEMENTS.length}）</summary>
+              <div className="ach-grid">
+                {ACHIEVEMENTS.map((a) => {
+                  const t = state.achievements?.[a.id]
+                  return (
+                    <div className={'ach' + (t ? ' on' : '')} key={a.id}>
+                      <div className="ach-icon">{t ? a.icon : '🔒'}</div>
+                      <div className="ach-main">
+                        <div className="ach-title">{a.title}</div>
+                        <div className="ach-desc">{a.desc}</div>
                       </div>
-                    )
-                  })}
-                {(Object.keys(state.counters ?? {}).length === 0) && (
-                  <div className="detail-line">
-                    <span className="muted">还没有记录，去用点东西或做点任务吧</span>
-                  </div>
-                )}
-                <div className="detail-line detail-head">
-                  <span>累计任务</span>
-                  <span className="muted">{state.jobsDone} 次 · 倍率 ×{mult.toFixed(2)}</span>
-                </div>
+                      <div className="ach-time">
+                        {t ? new Date(t).toLocaleDateString('zh-CN') : ''}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-            )}
-
-            <div className="section-title">
-              成就（{Object.keys(state.achievements ?? {}).length}/{ACHIEVEMENTS.length}）
-            </div>
-            <div className="ach-grid">
-              {ACHIEVEMENTS.map((a) => {
-                const t = state.achievements?.[a.id]
-                return (
-                  <div className={'ach' + (t ? ' on' : '')} key={a.id}>
-                    <div className="ach-icon">{t ? a.icon : '🔒'}</div>
-                    <div className="ach-main">
-                      <div className="ach-title">{a.title}</div>
-                      <div className="ach-desc">{a.desc}</div>
-                    </div>
-                    <div className="ach-time">
-                      {t ? new Date(t).toLocaleDateString('zh-CN') : ''}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            </details>
 
             {job && (
               <div className="job">
@@ -542,7 +561,7 @@ export default function Panel(): React.ReactElement {
 
         {tab === 'feed' && (
           <div className="store-layout">
-            <aside className="side">
+            {options(<>
               <div className="side-title">物品分类</div>
               {(['all', 'meal', 'drink', 'drug', 'gear', 'book', 'gift'] as const).map((c) => (
                 <button
@@ -553,7 +572,7 @@ export default function Panel(): React.ReactElement {
                   {c === 'all' ? '全部' : catLabel(c)}
                 </button>
               ))}
-            </aside>
+            </>)}
             <div className="store-main">
               {ITEMS.filter(
                 (i) => (cat === 'all' || i.category === cat) && (state.inventory[i.id] ?? 0) > 0
@@ -566,7 +585,7 @@ export default function Panel(): React.ReactElement {
                 领用一点吧
               </div>
               )}
-              <div className="shop-grid wide">
+              <div className="shop-grid wide" key={cat + sortBy}>
                 {ITEMS.filter(
                   (i) => (cat === 'all' || i.category === cat) && (state.inventory[i.id] ?? 0) > 0
                 ).map((item) => (
@@ -592,7 +611,7 @@ export default function Panel(): React.ReactElement {
 
         {tab === 'interact' && (
           <div className="interact-layout">
-            <aside className="side">
+            {options(<>
               <div className="side-title">互动分类</div>
               {([
                 ['work', '工作'],
@@ -621,10 +640,8 @@ export default function Panel(): React.ReactElement {
               <button className="side-item" onClick={() => setTab('shop')}>
                 {flavor === 'normal' ? '去商店' : '去试剂店'}
               </button>
-              <button className="side-item" onClick={() => api()?.openMusic()}>
-                听歌
-              </button>
-            </aside>
+              {!isAndroid && <button className="side-item" onClick={() => api()?.openMusic()}>听歌</button>}
+            </>)}
 
             <div className="center-col">
               <div className="col-title">互动内容</div>
@@ -788,7 +805,7 @@ export default function Panel(): React.ReactElement {
               </div>
             )}
             <div className="store-layout">
-              <aside className="side">
+              {options(<>
                 <div className="side-title">商品分类</div>
                 {(['all', 'meal', 'drink', 'drug', 'gear', 'book', 'gift'] as const).map((c) => (
                   <button
@@ -814,9 +831,9 @@ export default function Panel(): React.ReactElement {
                     {label}
                   </button>
                 ))}
-              </aside>
+              </>)}
               <div className="store-main">
-                <div className="shop-grid wide">
+                <div className="shop-grid wide" key={cat + sortBy}>
                   {ITEMS.filter((i) => cat === 'all' || i.category === cat)
                     .slice()
                     .sort((a, b) => {
@@ -830,11 +847,11 @@ export default function Panel(): React.ReactElement {
                       return (
                         <div className="card" key={item.id}>
                           <div className="card-icons">
-                            <button className="icon-btn small" onClick={() => toggleFav(item.id)}>
+                            <button className="icon-btn small" aria-label="收藏" aria-pressed={favs.includes(item.id)} onClick={() => toggleFav(item.id)}>
                               {favs.includes(item.id) ? '★' : '☆'}
                             </button>
                             <button
-                              className="icon-btn small"
+                              className="icon-btn small" aria-label="商品详情" aria-expanded={!!openInfo[item.id]}
                               onClick={() =>
                                 setOpenInfo((s) => ({ ...s, [item.id]: !s[item.id] }))
                               }
@@ -883,7 +900,7 @@ export default function Panel(): React.ReactElement {
                   导入照片
                 </button>
                 <button className="mini" onClick={() => api()?.openStorage()}>
-                  大窗口
+                  {isAndroid ? '资料库' : '大窗口'}
                 </button>
               </div>
             </div>
@@ -892,7 +909,7 @@ export default function Panel(): React.ReactElement {
                 <button
                   key={catName}
                   className={`chip ${photoCat === catName ? 'on' : ''}`}
-                  onClick={() => setPhotoCat(catName)}
+                  onClick={() => { setPhotoCat(catName); setPhotoPage(0) }}
                 >
                   {catName}
                 </button>
@@ -924,45 +941,16 @@ export default function Panel(): React.ReactElement {
                       </button>
                     </div>
                   )}
-                  <div className="shop-grid">
-                    {pageItems.map((p) => (
-                <div className="card photo-card" key={p.id}>
-                  <img className="photo" src={petAsset(`pet://photos/${p.file}`)} alt="" />
-                  <div className="card-foot">
-                    <button
-                      className="mini"
-                      title="切换分类"
-                      onClick={() => {
-                        const cur = p.category || '默认'
-                        const next = PHOTO_CATS[(PHOTO_CATS.indexOf(cur) + 1) % PHOTO_CATS.length]
-                        void api()?.setPhotoCat(p.id, next)
-                      }}
-                    >
-                      {p.category || '默认'}
-                    </button>
-                    <button
-                      className="mini"
-                      title="收藏"
-                      onClick={() => void api()?.favPhoto(p.id)}
-                    >
-                      {p.favorite ? '★' : '☆'}
-                    </button>
-                    <button className="mini" onClick={() => void api()?.openPhoto(p.id)}>
-                      打开
-                    </button>
-                    <button className="mini" onClick={() => void api()?.delPhoto(p.id)}>
-                      删除
-                    </button>
-                  </div>
-                </div>
-                    ))}
-                  </div>
+                  <PhotoGrid photos={pageItems} />
                 </>
               )
             })()}
 
-            <div className="section-title">文件袋 · 把文件拖到小钠身上</div>
-            {files.length === 0 && <div className="empty">还没有文件，拖一个给她试试</div>}
+            <div className="detail-bar">
+              <span>{isAndroid ? '文件袋' : '文件袋 · 把文件拖到小钠身上'}</span>
+              {isAndroid && <button className="mini" onClick={() => void api()?.importFiles?.()}>导入文件</button>}
+            </div>
+            {files.length === 0 && <div className="empty">{isAndroid ? '文件袋为空' : '还没有文件，拖一个给她试试'}</div>}
             <div className="list">
               {files.map((f) => (
                 <div className="row" key={f.name}>
@@ -972,11 +960,11 @@ export default function Panel(): React.ReactElement {
                       title="点击打开"
                       onClick={() => void api()?.openFile(f.name)}
                     >
-                      {fileIcon(f.name)} ${displayName(f.name)}
+                      {fileIcon(f.name)} {displayName(f.name)}
                     </div>
                     <div className="row-sub">{f.original}</div>
                   </div>
-                  {/.(md|txt)$/i.test(f.name) && (
+                  {/\.(md|txt)$/i.test(f.name) && (
                     <button
                       className="mini"
                       title="存进知识库"
@@ -985,7 +973,7 @@ export default function Panel(): React.ReactElement {
                       存知识库
                     </button>
                   )}
-                  <button className="mini" onClick={() => void api()?.delFile(f.name)}>
+                  <button className="mini" onClick={() => { if (window.confirm(`删除文件「${displayName(f.name)}」？`)) void api()?.delFile(f.name) }}>
                     删除
                   </button>
                 </div>
@@ -996,7 +984,7 @@ export default function Panel(): React.ReactElement {
 
         {tab === 'settings' && cfg && (
           <div className="settings-layout">
-            <aside className="settings-side">
+            {options(<>
               <input
                 className="text-input set-search"
                 placeholder="搜索设置"
@@ -1013,7 +1001,6 @@ export default function Panel(): React.ReactElement {
                     {s.label}
                   </button>
                 ))}
-              </div>
               <button
                 className={'side-item side-quit' + (quitConfirm ? ' on' : '')}
                 title="退出小钠桌宠"
@@ -1028,7 +1015,8 @@ export default function Panel(): React.ReactElement {
               >
                 {quitConfirm ? '再点一次确认退出' : '退出桌宠'}
               </button>
-            </aside>
+              </div>
+            </>, true)}
 
             <div className="settings-main">
               <div className="settings-tabs">
@@ -1100,7 +1088,7 @@ export default function Panel(): React.ReactElement {
                                     setToast('检查失败：' + (r?.error || '网络错误'))
                                   } else if (r.newer) {
                                     setToast(`发现新版本 v${r.latest}，正在打开发布页…`)
-                                    window.setTimeout(() => api()?.openUpdate(r.url || ''), 1200)
+                                    window.setTimeout(() => api()?.openUpdate?.(r.url || ''), 1200)
                                   } else {
                                     setToast(`已是最新版本 v${r.current}`)
                                   }
@@ -1130,14 +1118,24 @@ export default function Panel(): React.ReactElement {
                       <span>缩放等级</span>
                       <input
                         type="range"
-                        min={0.7}
-                        max={3}
+                        min={isAndroid ? 0.5 : 0.7}
+                        max={isAndroid ? 1.5 : 3}
                         step={0.05}
                         value={cfg.scale}
                         onChange={(e) => void patchConfig({ scale: Number(e.target.value) })}
                       />
                       <b className="set-value">{cfg.scale.toFixed(2)}</b>
                     </label>
+                    {isAndroid ? (
+                      <label className="field">
+                        <span>主题</span>
+                        <select className="text-input" value={cfg.theme}
+                          onChange={(e) => void patchConfig({ theme: e.target.value === 'day' ? 'day' : 'night' })}>
+                          <option value="night">原版默认（深色）</option>
+                          <option value="day">日间（浅色）</option>
+                        </select>
+                      </label>
+                    ) : (<>
                     <div className="field">
                       <span>外观</span>
                       <div className="chips">
@@ -1173,7 +1171,8 @@ export default function Panel(): React.ReactElement {
                         ))}
                       </div>
                     </div>
-                    {(cfg.palette ?? 'black') === 'black' && (
+                    </>)}
+                    {(isAndroid || (cfg.palette ?? 'black') === 'black') && (
                       <div className="field">
                         <span>主色</span>
                         <div className="swatches">
@@ -1182,6 +1181,8 @@ export default function Panel(): React.ReactElement {
                               key={color}
                               className={'swatch' + (cfg.accent === color ? ' on' : '')}
                               style={{ background: color }}
+                              aria-label={'主色 ' + color}
+                              aria-pressed={cfg.accent === color}
                               onClick={() => void patchConfig({ accent: color })}
                             />
                           ))}
@@ -1251,7 +1252,7 @@ export default function Panel(): React.ReactElement {
                 {setSec === 'interact' && (
                   <>
                     <div className="toggle-row">
-                      <span>视线跟随鼠标</span>
+                      <span>{isAndroid ? '视线跟随触点' : '视线跟随鼠标'}</span>
                       <input
                         type="checkbox"
                         checked={cfg.eyeFollow}
@@ -1380,9 +1381,7 @@ export default function Panel(): React.ReactElement {
                               {s.active && <span className="count">（当前）</span>}
                             </div>
                           </div>
-                          <button className="mini" onClick={() => api()?.previewSkin(s.id)}>
-                            预览
-                          </button>
+                          {!isAndroid && <button className="mini" onClick={() => api()?.previewSkin?.(s.id)}>预览</button>}
                           <button
                             className="mini"
                             disabled={s.active}
@@ -1425,6 +1424,7 @@ export default function Panel(): React.ReactElement {
                         </div>
                       ))}
                     </div>
+                    {!isAndroid && (
                     <button
                       className="mini wide"
                       onClick={() => {
@@ -1443,20 +1443,24 @@ export default function Panel(): React.ReactElement {
                     >
                       检查并修复皮肤文件
                     </button>
+                    )}
                     <button className="mini wide" onClick={() => void api()?.importSkin().then(setSkins)}>
-                      一键导入 Live2D 文件夹
+                      {isAndroid ? '导入 Live2D 压缩包' : '一键导入 Live2D 文件夹'}
                     </button>
+                    {isAndroid ? <p className="tips">选择含 model3.json 和模型资源的 ZIP 文件。</p> : (
                     <p className="tips">
                       把 Live2D 模型文件夹放进 skins 目录，3 秒内自动识别并生成预设。
                       <br />
                       导入失败大多是「文件夹套娃」：要选 <b>直接包含 model3.json 的那一层</b>，
                       不要选它的上一层或上两层（比如解压出来是 <code>小钠/model/</code>，就选 <code>model</code>）。
                     </p>
+                    )}
                   </>
                 )}
 
                 {setSec === 'save' && (
                   <>
+                    {!isAndroid && (<>
                     <div className="field">
                       <span>数据目录</span>
                       <div
@@ -1499,6 +1503,7 @@ export default function Panel(): React.ReactElement {
                       第一次运行就在哪个盘生成。点「更改…」可以把数据复制到你选的文件夹并自动重启；
                       旧目录会原样保留，确认没问题后再手动删。
                     </p>
+                    </>)}
                     <div className="list">
                       {profiles.map((p) => (
                         <div className="row" key={p.id}>
@@ -1617,6 +1622,7 @@ export default function Panel(): React.ReactElement {
                     </div>
                     <p className="tips">一个月只能改一次；生日当天她会给你庆祝。</p>
 
+                    {!isAndroid && (<>
                     <div className="section-title">编辑模式</div>
                     <div className="new-profile">
                       <button className="mini" onClick={() => api()?.openEditor()}>
@@ -1664,6 +1670,7 @@ export default function Panel(): React.ReactElement {
                       MOD 是 JSON：可新增/覆盖物品与活动（items / jobs），或 removeItems / removeJobs
                       删除条目；添加后重启生效。
                     </p>
+                    </>)}
                   </>
                 )}
 
@@ -1891,7 +1898,7 @@ export default function Panel(): React.ReactElement {
                           保存 AI 设置
                         </button>
                         <p className="tips">
-                          密钥只存在本机 data/llm.json。没配置时她会用本地台词回你。
+                          {isAndroid ? '密钥保存在本机应用数据中。' : '密钥只存在本机 data/llm.json。'}没配置时她会用本地台词回你。
                         </p>
                       </>
                     )}
@@ -1902,7 +1909,7 @@ export default function Panel(): React.ReactElement {
                   <>
                     {kbList.length === 0 && (
                       <div className="empty">
-                        还没有资料。把 .md/.txt 文件拖给{state.name}，再到「图库 → 文件袋」点「存知识库」。
+                        {isAndroid ? '在图库的文件袋导入 .md 或 .txt 文件，再点「存知识库」。' : `还没有资料。把 .md/.txt 文件拖给${state.name}，再到「图库 → 文件袋」点「存知识库」。`}
                       </div>
                     )}
                     <div className="list">

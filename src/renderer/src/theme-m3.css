@@ -44,12 +44,12 @@
 }
 
 :root[data-palette='black'][data-theme='day'] {
-  --m3-bg: #f2f5fa;
+  --m3-bg: #eef2f8;
   --m3-surface: #ffffff;
-  --m3-surface-2: #e9eef6;
+  --m3-surface-2: #e3e9f3;
   --m3-on: #1b2434;
-  --m3-on-2: #5a6678;
-  --m3-outline: #d7dfea;
+  --m3-on-2: #55627a;
+  --m3-outline: #d5deeb;
   --m3-container: #fff3c2;
   --m3-on-container: #5a4300;
   --m3-elev: 0 4px 14px rgba(24, 39, 75, 0.10);
@@ -275,7 +275,17 @@
   box-shadow: var(--m3-elev);
 }
 
-/* ---------- 窄屏自适应（手机） ---------- */
+.options-trigger { display: none; }
+.panel-options { flex-shrink: 0; }
+.identity-symbol {
+  display: inline-flex; align-items: baseline; gap: 3px; color: var(--m3-on);
+  border: 1px solid var(--m3-outline); border-radius: 8px; padding: 2px 7px;
+  font-weight: 650; font-size: 17px; vertical-align: middle;
+}
+.identity-symbol small { font-size: 10px; align-self: flex-start; }
+body[data-platform='android'] .panel-sub { background: transparent; font-size: 14px; }
+
+ /* ---------- 窄屏自适应（手机） ---------- */
 
 @media (max-width: 640px) {
   :root[data-m3='on'] .panel-body {
@@ -299,110 +309,87 @@
     white-space: nowrap;
   }
 
-  /* 互动页：侧栏变成横向分类条 */
-  :root[data-m3='on'] .interact-layout {
+  .panel .store-layout, .panel .interact-layout, .panel .settings-layout {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
+    gap: 12px;
   }
-
-  :root[data-m3='on'] .interact-layout > .side,
-  :root[data-m3='on'] .interact-layout > aside {
+  .panel-options { position: relative; z-index: 2; }
+  .panel .options-trigger {
     display: flex;
-    flex-direction: row;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
     width: 100%;
-    overflow-x: auto;
-    border-right: none;
-    padding-right: 0;
-    scrollbar-width: none;
-  }
-
-  :root[data-m3='on'] .interact-layout > .side::-webkit-scrollbar {
-    display: none;
-  }
-
-  :root[data-m3='on'] .interact-layout .side-title {
-    display: none;
-  }
-
-  :root[data-m3='on'] .interact-layout .side-item {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 8px 12px;
-    border-radius: 999px;
-    background: var(--m3-surface-2);
+    padding: 0 14px;
+    min-height: 44px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--m3-on);
+    background: var(--m3-surface);
     border: 1px solid var(--m3-outline);
+    border-radius: 12px;
   }
-
-  :root[data-m3='on'] .interact-layout .side-item.on {
-    background: var(--accent, #ffd54a);
-    color: #16181d;
-  }
-
-  :root[data-m3='on'] .info-col {
-    width: 100%;
-  }
-
-  /* 设置页：侧栏折叠成横向标签，搜索与重复的 tabs 收起 */
-  :root[data-m3='on'] .settings-layout {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  :root[data-m3='on'] .settings-side {
+  .panel-options :is(.side, .settings-side) {
     display: flex;
-    flex-direction: row;
-    align-items: center;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-5px);
+    transition: opacity .14s ease, transform .18s ease, visibility 0s linear .18s;
+    pointer-events: none;
+    position: absolute;
+    inset: calc(100% + 4px) 0 auto;
     width: 100%;
-    overflow-x: auto;
-    border-right: none;
-    padding-right: 0;
-    gap: 6px;
-    scrollbar-width: none;
-  }
-
-  :root[data-m3='on'] .settings-side::-webkit-scrollbar {
-    display: none;
-  }
-
-  :root[data-m3='on'] .settings-side .set-search,
-  :root[data-m3='on'] .settings-tabs {
-    display: none;
-  }
-
-  :root[data-m3='on'] .settings-side .side-list {
-    display: flex;
-    flex-direction: row;
-    gap: 6px;
-    overflow-x: auto;
-  }
-
-  :root[data-m3='on'] .settings-side .side-item {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 8px 12px;
-    border-radius: 999px;
-    background: var(--m3-surface-2);
+    max-height: min(48vh, 360px);
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--m3-surface);
     border: 1px solid var(--m3-outline);
+    border-radius: 14px;
+    padding: 7px;
+    box-shadow: var(--m3-elev);
   }
-
-  :root[data-m3='on'] .settings-side .side-item.on {
-    background: var(--accent, #ffd54a);
-    color: #16181d;
+  .panel-options.expanded :is(.side, .settings-side) {
+    visibility: visible; opacity: 1; transform: none; pointer-events: auto;
+    transition-delay: 0s;
   }
-
-  :root[data-m3='on'] .settings-side .side-quit {
-    margin-left: auto;
+  .panel .settings-tabs { display: none; }
+  .panel-options .side-list { flex: none; overflow: visible; }
+  :root[data-m3='on'] .panel-options .side-item {
+    flex: none; min-height: 44px; background: transparent; border: 0; border-radius: 9px;
+    font-size: 14px; padding-inline: 12px;
   }
-
-  /* 商品卡在窄屏放单列 */
-  :root[data-m3='on'] .shop-grid {
-    grid-template-columns: 1fr;
+  :root[data-m3='on'] .panel-options .side-item.on {
+    background: color-mix(in srgb, var(--accent) 22%, var(--m3-surface));
+    color: var(--m3-on); font-weight: 650;
   }
-
-  :root[data-m3='on'] .shop-grid.wide {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .panel-options .side-quit { border-top: 1px solid var(--m3-outline); margin-top: 4px; }
+  .panel .store-main, .panel .center-col, .panel .info-col, .panel .settings-main {
+    width: 100%; box-sizing: border-box; min-width: 0;
+  }
+  :root[data-m3='on'] .store-main .shop-grid.wide { grid-template-columns: minmax(0, 1fr); }
+  .store-main .card {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px;
+    box-shadow: none; border-radius: 12px;
+  }
+  .store-main .card-name { grid-column: 1; grid-row: 1; min-height: 44px; white-space: normal; }
+  .store-main .card-icons { position: static; grid-column: 2; grid-row: 1; align-items: center; }
+  .store-main :is(.card-foot,.card-effect,.card-desc) { grid-column: 1 / -1; }
+  .store-main .card-icons button, .store-main .mini, .daily-actions .mini { min-height: 44px; min-width: 44px; }
+  .store-main .card-effect { min-height: auto; }
+  .store-main .shop-grid { animation: results-in .16s ease-out; }
+  @keyframes results-in { from { opacity: .72; } to { opacity: 1; } }
+  .panel .settings-body .field { grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto; }
+  .panel :is(.schedule-row,.new-profile,.daily-banner,.detail-bar,.row) { flex-wrap: wrap; }
+  .panel .info-row { padding: 5px 8px; box-shadow: none; }
+  .panel .tabs { justify-content: space-around; }
+  :root[data-m3='on'] .panel .tab { min-height: 44px; padding-inline: 6px; }
+  .panel .panel-head-actions button { min-width: 44px; min-height: 44px; }
+  @media (prefers-reduced-motion: reduce) {
+    .panel-options :is(.side,.settings-side), :root[data-m3='on'] .panel button { transition: none; }
+    .store-main .shop-grid { animation: none; }
   }
 
   :root[data-m3='on'] .detail-tabs {

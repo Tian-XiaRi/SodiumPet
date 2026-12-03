@@ -17,6 +17,14 @@ object PetRuntime {
     @Volatile
     var pendingPick: String? = null
 
+    var foregroundScreens = 0
+        private set
+
+    fun screenVisible(visible: Boolean) {
+        foregroundScreens = (foregroundScreens + if (visible) 1 else -1).coerceAtLeast(0)
+        service?.refreshVisibility()
+    }
+
     private val uiWebViews = Collections.synchronizedList(mutableListOf<WebView>())
     private val relayOrigins = ConcurrentHashMap<String, WebView>()
     private val httpConnections = ConcurrentHashMap<String, HttpBridge>()

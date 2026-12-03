@@ -37,7 +37,9 @@ class OverlayService : Service() {
     /** 参考尺寸：与渲染层的 DESIGN_W / DESIGN_H 一致 */
     private val designWidthDp = 200
     private val designHeightDp = 470
-    private var scale = 1f
+    private var userVisible = true
+    private var edgeSnap = true
+    private var scale = DEFAULT_SCALE
     private var syncingScale = false
     private var menuView: MenuOverlayView? = null
     private var menuParams: WindowManager.LayoutParams? = null
@@ -48,6 +50,7 @@ class OverlayService : Service() {
         super.onCreate()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         prefs = getSharedPreferences("overlay", MODE_PRIVATE)
+        edgeSnap = prefs.getBoolean("edgeSnap", true)
         scale = prefs.getFloat("scale", DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
         PetRuntime.service = this
         startForeground(NOTIFICATION_ID, buildNotification())
@@ -80,8 +83,8 @@ class OverlayService : Service() {
 
     private fun addOverlay() {
         val dm = resources.displayMetrics
-        val width = dp((designWidthDp * scale).toInt())
-        val height = dp((designHeightDp * scale).toInt())
+        val width = scaledPixels(designWidthDp, scale)
+        val height = scaledPixels(designHeightDp, scale)
         val view = PetOverlayView(this, this)
         val lp = WindowManager.LayoutParams(
             width,
@@ -109,6 +112,7 @@ class OverlayService : Service() {
         overlay = view
         petParams = lp
         addBubbleWindow()
+        refreshVisibility()
         syncBubblePosition()
     }
 
@@ -157,9 +161,9 @@ class OverlayService : Service() {
         lp.y = lp.y.coerceIn(-dp(110), maxY.coerceAtLeast(-dp(110)))
         if (snap) {
             val edge = dp(24)
-            if (abs(lp.x) < edge) lp.x = 0
-            if (abs(lp.x - maxX) < edge) lp.x = maxX
-            if (abs(lp.y - maxY) < edge) lp.y = maxY
+            if (edgeSnap && abs(lp.x) < edge) lp.x = 0
+            if (edgeSnap && abs(lp.x - maxX) < edge) lp.x = maxX
+            if (edgeSnap && abs(lp.y - maxY) < edge) lp.y = maxY
             prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
         }
         overlay?.let { runCatching { wm.updateViewLayout(it, lp) } }
@@ -170,12 +174,11 @@ class OverlayService : Service() {
         setScale(widthDp.toFloat() / designWidthDp, commitToEngine = false)
     }
 
-    /** 当前屏幕允许的最大缩放（保证桌宠不超出屏幕） */
-    private fun maxScale(): Float {
+    private fun scaledPixels(designDp: Int, zoom: Float): Int {
         val dm = resources.displayMetrics
-        val maxW = dm.widthPixels / (designWidthDp * dm.density)
-        val maxH = dm.heightPixels / (designHeightDp * dm.density)
-        return minOf(MAX_SCALE, maxW, maxH).coerceAtLeast(MIN_SCALE)
+        val unit = minOf(dm.density, dm.widthPixels / (designWidthDp * MAX_SCALE),
+            dm.heightPixels / (designHeightDp * MAX_SCALE))
+        return (designDp * unit * zoom).toInt().coerceAtLeast(1)
     }
 
     /** 当前缩放（相对 DESIGN 尺寸） */
@@ -198,14 +201,14 @@ class OverlayService : Service() {
     }
 
     fun adjustScale(delta: Float) {
-        val target = (scale + delta).coerceIn(MIN_SCALE, maxScale())
+        val target = (scale + delta).coerceIn(MIN_SCALE, MAX_SCALE)
         android.util.Log.i("PetMenu", "adjustScale delta=$delta from=$scale target=$target")
         if (target == scale) return
         setScale(target, commitToEngine = true)
     }
 
     private fun setScale(next: Float, commitToEngine: Boolean, persist: Boolean = true) {
-        val target = next.coerceIn(MIN_SCALE, maxScale())
+        val target = next.coerceIn(MIN_SCALE, MAX_SCALE)
         if (Math.abs(target - scale) < 0.005f) {
             if (commitToEngine) commitScale()
             return
@@ -214,8 +217,8 @@ class OverlayService : Service() {
         val lp = petParams
         val view = overlay
         if (lp != null && view != null) {
-            lp.width = dp((designWidthDp * target).toInt())
-            lp.height = dp((designHeightDp * target).toInt())
+            lp.width = scaledPixels(designWidthDp, target)
+            lp.height = scaledPixels(designHeightDp, target)
             val dm = resources.displayMetrics
             lp.x = lp.x.coerceIn(0, (dm.widthPixels - lp.width).coerceAtLeast(0))
             lp.y = lp.y.coerceIn(0, (dm.heightPixels - lp.height).coerceAtLeast(0))
@@ -239,15 +242,13 @@ class OverlayService : Service() {
         }
         runCatching {
             val json = JSONObject(payloadJson)
-            if (json.has("palette") || json.has("themeMode")) {
-                prefs.edit()
-                    .putString("palette", json.optString("palette", "sky"))
-                    .putString("themeMode", json.optString("themeMode", "auto"))
-                    .apply()
-            }
+            edgeSnap = json.optBoolean("edgeSnap", edgeSnap)
+            prefs.edit().putBoolean("edgeSnap", edgeSnap)
+                .putString("theme", json.optString("theme", "night"))
+                .putString("accent", json.optString("accent", "#ffd54a")).apply()
             if (!json.has("scale")) return
             val next = json.getDouble("scale").toFloat()
-            val clamped = next.coerceIn(MIN_SCALE, maxScale())
+            val clamped = next.coerceIn(MIN_SCALE, MAX_SCALE)
             setScale(clamped, commitToEngine = false)
             if (Math.abs(clamped - next) > 0.01f) {
                 overlay?.evaluateInEngine("try{window.pet.setConfig({scale:$clamped})}catch(e){}")
@@ -256,12 +257,22 @@ class OverlayService : Service() {
     }
 
     fun toggleVisibility() {
-        val view = overlay ?: return
-        val bubble = bubbleView
-        val show = view.visibility != android.view.View.VISIBLE
-        view.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
-        bubble?.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
-        if (!show) closeMenu()
+        userVisible = !userVisible
+        refreshVisibility()
+    }
+
+    fun refreshVisibility() {
+        val visible = userVisible && PetRuntime.foregroundScreens == 0
+        // Keep the engine attached and measured for timers and photo capture.
+        petParams?.let { lp ->
+            val flags = if (visible) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            lp.flags = flags
+            lp.alpha = if (visible) 1f else 0f
+            overlay?.let { runCatching { wm.updateViewLayout(it, lp) } }
+        }
+        bubbleView?.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        if (!visible) closeMenu()
     }
 
     // ---------------------------------------------------------------- 菜单 / 动作
@@ -354,10 +365,20 @@ class OverlayService : Service() {
 
     private fun removeAll() {
         closeMenu()
-        overlay?.let { runCatching { wm.removeView(it) } }
+        overlay?.let { view ->
+            val engine = view.engineWebView()
+            PetRuntime.detach(engine)
+            runCatching { wm.removeView(view) }
+            view.removeView(engine)
+            engine.destroy()
+        }
         overlay = null
         petParams = null
-        bubbleView?.let { runCatching { wm.removeView(it) } }
+        bubbleView?.let {
+            PetRuntime.detach(it)
+            runCatching { wm.removeView(it) }
+            it.destroy()
+        }
         bubbleView = null
         bubbleParams = null
     }
@@ -435,8 +456,8 @@ class OverlayService : Service() {
     companion object {
         const val CHANNEL_ID = "overlay"
         const val NOTIFICATION_ID = 1001
-        const val MIN_SCALE = 0.6f
-        const val MAX_SCALE = 1.8f
+        const val MIN_SCALE = 0.5f
+        const val MAX_SCALE = 1.5f
         /** 与渲染层 Android 默认值保持一致 */
         const val DEFAULT_SCALE = 0.75f
         const val ACTION_TOGGLE = "lab.elcross.sodiumpet.TOGGLE"

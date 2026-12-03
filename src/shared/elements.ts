@@ -190,7 +190,7 @@ export interface WrappedLevelLabel {
 }
 
 /**
- * 超 118 级后的循环显示：前缀带上上个周期的最大符号（118 Uuo），
+ * 超 118 级后的循环显示：前缀取自周期表的最后一个元素，
  * 再接 1H 1s¹ 这样的循环元素。
  */
 export function levelLabelWrapped(level: number): WrappedLevelLabel {
@@ -198,7 +198,7 @@ export function levelLabelWrapped(level: number): WrappedLevelLabel {
   const z = ((Math.max(1, level) - 1) % MAX_LEVEL) + 1
   const el = elementOf(z)
   return {
-    prefix: cycles > 0 ? '118 Uuo' : '',
+    prefix: cycles > 0 ? `${MAX_LEVEL} ${elementOf(MAX_LEVEL).symbol}` : '',
     symbol: el.symbol,
     name: ELEMENT_NAMES[z - 1] ?? '',
     config: el.configSuper,

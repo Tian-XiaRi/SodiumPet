@@ -175,7 +175,7 @@ class PetBridge(
 
     @JavascriptInterface
     fun quit() {
-        PetRuntime.service?.quitApp() ?: main.post { (context as? Activity)?.finish() }
+        main.post { PetRuntime.service?.quitApp() ?: (context as? Activity)?.finish() }
     }
 
     @JavascriptInterface

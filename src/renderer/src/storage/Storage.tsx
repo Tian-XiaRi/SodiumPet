@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { petAsset } from '../platform/host'
+import PhotoGrid, { PHOTO_CATS } from './PhotoGrid'
 import { applyAppTheme } from '../platform/theme'
 import type { FileMeta, PhotoMeta } from '../../../shared/media'
 import '../panel/panel.css'
 import './storage.css'
-
-const PHOTO_CATS = ['默认', '表情', '纪念']
 
 const FILE_ICONS: Array<[RegExp, string]> = [
   [/\.(png|jpe?g|gif|webp|bmp|ico)$/i, '🖼️'],
@@ -25,6 +23,7 @@ function fileIcon(name: string): string {
 }
 
 export default function Storage(): React.ReactElement {
+  const isAndroid = api()?.platform === 'android'
   const [photos, setPhotos] = useState<PhotoMeta[]>([])
   const [files, setFiles] = useState<FileMeta[]>([])
   const [kbList, setKbList] = useState<Array<{ name: string; chars: number }>>([])
@@ -74,7 +73,7 @@ export default function Storage(): React.ReactElement {
           <button className="mini" onClick={() => void api()?.importPhotos()}>
             导入照片
           </button>
-          {api()?.platform === 'android' && (
+          {isAndroid && (
             <button className="mini" onClick={() => void api()?.importFiles?.()}>
               导入文件
             </button>
@@ -90,13 +89,13 @@ export default function Storage(): React.ReactElement {
           <span>照片图库（{photos.length}）</span>
           <div className="chips">
             {['全部', ...PHOTO_CATS].map((c) => (
-              <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>
+              <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => { setCat(c); setPage(0) }}>
                 {c}
               </button>
             ))}
           </div>
         </div>
-        {filtered.length === 0 && <div className="empty">还没有照片，用上面的「拍照」或「导入照片」吧</div>}
+        {filtered.length === 0 && <div className="empty">{cat === '全部' ? '还没有照片，可以拍照或导入照片。' : '这个分类还没有照片'}</div>}
         {pages > 1 && (
           <div className="pager">
             <button className="mini" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
@@ -110,40 +109,12 @@ export default function Storage(): React.ReactElement {
             </button>
           </div>
         )}
-        <div className="photo-grid">
-          {shown.map((p) => (
-            <div className="photo-cell" key={p.id}>
-              <img className="photo-big" src={petAsset(`pet://photos/${p.file}`)} alt="" />
-              <div className="photo-cell-foot">
-                <button
-                  className="mini"
-                  title="切换分类"
-                  onClick={() => {
-                    const cur = p.category || '默认'
-                    const next = PHOTO_CATS[(PHOTO_CATS.indexOf(cur) + 1) % PHOTO_CATS.length]
-                    void api()?.setPhotoCat(p.id, next)
-                  }}
-                >
-                  {p.category || '默认'}
-                </button>
-                <button className="mini" onClick={() => void api()?.favPhoto(p.id)}>
-                  {p.favorite ? '★' : '☆'}
-                </button>
-                <button className="mini" onClick={() => void api()?.openPhoto(p.id)}>
-                  打开
-                </button>
-                <button className="mini" onClick={() => void api()?.delPhoto(p.id)}>
-                  删除
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <PhotoGrid photos={shown} />
       </section>
 
       <section className="storage-section">
         <div className="storage-section-head">
-          <span>文件袋（{files.length}）· 把文件拖到{petName || '角色'}身上</span>
+          <span>文件袋（{files.length}）{!isAndroid && ` · 把文件拖到${petName || '角色'}身上`}</span>
         </div>
         {files.length === 0 && <div className="empty">还没有文件</div>}
         <div className="list">
@@ -160,7 +131,9 @@ export default function Storage(): React.ReactElement {
                   存知识库
                 </button>
               )}
-              <button className="mini" onClick={() => void api()?.delFile(f.name)}>
+              <button className="mini" onClick={() => {
+                  if (window.confirm(`删除文件「${f.name}」？删除后无法恢复。`)) void api()?.delFile(f.name)
+                }}>
                 删除
               </button>
             </div>
@@ -173,7 +146,7 @@ export default function Storage(): React.ReactElement {
           <span>知识库（{kbList.length}）· 聊天时自动查阅</span>
         </div>
         {kbList.length === 0 && (
-          <div className="empty">把 .md/.txt 拖给{petName || '角色'}，在文件袋里点「存知识库」</div>
+          <div className="empty">{isAndroid ? '导入 .md 或 .txt 文件' : `把 .md/.txt 拖给${petName || '角色'}`}，在文件袋里点「存知识库」</div>
         )}
         <div className="list">
           {kbList.map((k) => (
@@ -182,7 +155,9 @@ export default function Storage(): React.ReactElement {
                 <div className="row-title">📚 {k.name}</div>
                 <div className="row-sub">{k.chars} 字</div>
               </div>
-              <button className="mini" onClick={() => void api()?.delKb(k.name).then(setKbList)}>
+              <button className="mini" onClick={() => {
+                  if (window.confirm(`从知识库删除「${k.name}」？`)) void api()?.delKb(k.name).then(setKbList)
+                }}>
                 删除
               </button>
             </div>
@@ -193,9 +168,9 @@ export default function Storage(): React.ReactElement {
       <section className="storage-section">
         <div className="storage-section-head">
           <span>工作区（{ws.length}）· 对话里说「保存 xxx.md」就会写到这里</span>
-          <button className="mini" onClick={() => void api()?.openWs()}>
+          {api()?.platform !== 'android' && <button className="mini" onClick={() => void api()?.openWs()}>
             打开文件夹
-          </button>
+          </button>}
         </div>
         {ws.length === 0 && <div className="empty">还没有文件</div>}
         <div className="list">
@@ -205,7 +180,9 @@ export default function Storage(): React.ReactElement {
                 <div className="row-title">📄 {f.name}</div>
                 <div className="row-sub">{f.size} 字节</div>
               </div>
-              <button className="mini" onClick={() => void api()?.delWs(f.name).then(setWs)}>
+              <button className="mini" onClick={() => {
+                  if (window.confirm(`删除工作区文件「${f.name}」？删除后无法恢复。`)) void api()?.delWs(f.name).then(setWs)
+                }}>
                 删除
               </button>
             </div>

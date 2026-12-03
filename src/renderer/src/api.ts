@@ -24,9 +24,9 @@ export interface PetApi {
   getHotkey: () => Promise<string>
   repairSkins: () => Promise<{ ok: boolean; repaired: string[]; missing: string[]; error?: string }>
   getFlavor: () => Promise<'chemistry' | 'normal'>
-  checkUpdate: () => Promise<{ ok: boolean; current?: string; latest?: string; url?: string; newer?: boolean; error?: string }>
-  openUpdate: (url: string) => void
-  previewSkin: (id: string) => void
+  checkUpdate?: () => Promise<{ ok: boolean; current?: string; latest?: string; url?: string; newer?: boolean; error?: string }>
+  openUpdate?: (url: string) => void
+  previewSkin?: (id: string) => void
   onFlavor: (cb: (f: 'chemistry' | 'normal') => void) => () => void
   previewEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
   chooseDataDir: () => Promise<{ ok: boolean; target?: string; error?: string; canceled?: boolean; skipped?: string[] }>

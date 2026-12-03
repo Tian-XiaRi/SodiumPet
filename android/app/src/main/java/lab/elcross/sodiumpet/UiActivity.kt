@@ -35,6 +35,16 @@ class UiActivity : AppCompatActivity() {
         webView?.evaluateJavascript("window.__androidThemeRefresh&&window.__androidThemeRefresh()", null)
     }
 
+    override fun onStart() {
+        super.onStart()
+        PetRuntime.screenVisible(true)
+    }
+
+    override fun onStop() {
+        PetRuntime.screenVisible(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         webView?.let { PetRuntime.detach(it) }
         webView = null

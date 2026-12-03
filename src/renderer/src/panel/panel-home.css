@@ -1,0 +1,54 @@
+.panel .pet-overview {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 18px 12px;
+}
+
+.pet-overview .panel-head-actions {
+  margin-left: auto;
+  align-self: flex-start;
+}
+
+.care-portrait {
+  width: clamp(60px, 20vw, 88px);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.pet-overview .panel-sub { margin-top: 5px; }
+
+.achievement-section summary {
+  display: list-item;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 0;
+}
+
+body[data-platform='android'] .achievement-section .ach-grid {
+  max-height: none;
+  overflow: visible;
+}
+
+.care-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.care-actions button {
+  min-height: 44px;
+  border: 1px solid var(--m3-outline);
+  background: var(--m3-surface);
+  color: var(--m3-on);
+  border-radius: 12px;
+  font: inherit;
+}
+
+.care-actions button:first-child {
+  background: var(--accent);
+  border-color: transparent;
+  color: #171b22;
+  font-weight: 600;
+}

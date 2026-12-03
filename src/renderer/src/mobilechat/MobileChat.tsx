@@ -18,6 +18,8 @@ export default function MobileChat(): React.ReactElement {
   const [state, setState] = useState<PetSave | null>(null)
   const [flavor, setFlavor] = useState<'chemistry' | 'normal'>('chemistry')
   const listRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDialogElement>(null)
+  const followLatest = useRef(true)
   const streamingRef = useRef(false)
 
   useEffect(() => {
@@ -84,12 +86,13 @@ export default function MobileChat(): React.ReactElement {
 
   useEffect(() => {
     const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (el && followLatest.current) el.scrollTop = el.scrollHeight
   }, [messages])
 
   async function send(value?: string): Promise<void> {
     const t = (value ?? text).trim()
     if (!t || busy) return
+    followLatest.current = true
     setText('')
     setBusy(true)
     try {
@@ -112,13 +115,10 @@ export default function MobileChat(): React.ReactElement {
         <div className="mchat-actions">
           <button
             className="mchat-icon"
-            title="清空对话"
-            onClick={() => {
-              void api()?.clearChat?.()
-              setMessages([])
-            }}
+            aria-label="更多聊天操作"
+            onClick={() => actionsRef.current?.showModal()}
           >
-            🗑
+            ⋯
           </button>
           <button className="mchat-icon" title="关闭" onClick={() => api()?.closePanel()}>
             ✕
@@ -126,13 +126,31 @@ export default function MobileChat(): React.ReactElement {
         </div>
       </header>
 
-      <div className="mchat-list" ref={listRef}>
+      <dialog className="mchat-menu" ref={actionsRef} aria-label="聊天操作">
+        <button onClick={() => {
+          actionsRef.current?.close()
+          api()?.openPanelAt('settings', 'ai')
+        }}>AI 设置</button>
+        <button disabled={busy || !messages.length} onClick={async () => {
+          if (!window.confirm('清空当前存档的所有聊天记录？清空后无法恢复。')) return
+          actionsRef.current?.close()
+          await api()?.clearChat?.()
+          setMessages([])
+        }}>清空聊天记录</button>
+        <button onClick={() => actionsRef.current?.close()}>取消</button>
+      </dialog>
+
+      <div className="mchat-list" ref={listRef} onScroll={(event) => {
+        const el = event.currentTarget
+        followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+      }}>
         {messages.length === 0 && (
           <div className="mchat-empty">
             <div className="mchat-empty-emoji">🧪</div>
             <div>还没有聊天记录。打个招呼吧~</div>
             <div className="mchat-empty-hint">
-              （AI 接口在「设置 → AI」里配置；不填也能聊本地台词）
+              现在可以聊本地台词，也可以连接 AI。
+              <button onClick={() => api()?.openPanelAt('settings', 'ai')}>配置 AI 对话</button>
             </div>
           </div>
         )}
@@ -162,7 +180,7 @@ export default function MobileChat(): React.ReactElement {
           placeholder={`和${state?.name ?? '她'}说…`}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void send()
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) void send()
           }}
         />
         <button disabled={busy || !text.trim()} onClick={() => void send()}>

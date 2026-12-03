@@ -43,6 +43,10 @@ const CHAT_LOG_MAX = 80
 /** Android 默认比桌面版小一点，避免在手机上占满屏幕 */
 const ANDROID_DEFAULT_SCALE = 0.75
 
+function androidScale(scale: number): number {
+  return Number.isFinite(scale) ? Math.min(1.5, Math.max(0.5, scale)) : ANDROID_DEFAULT_SCALE
+}
+
 interface ProfileMeta {
   id: string
   name: string
@@ -237,11 +241,12 @@ export class PetEngine {
     }
 
     // 自动买饭
-    if (cfg.autoBuy && this.save.stats.satiety < 25 && this.save.money >= 12) {
+    if (cfg.autoBuy && this.save.stats.satiety < 25 && !this.save.inventory.riceball) {
       const r = buy(this.save, 'riceball', 1)
       if (r.ok) {
         this.say('（自己翻出钱包）肚子好饿……我先买个饭团垫一下 (๑´ڡ`๑)', 6000)
         this.emitState()
+        this.saveNow()
       }
     }
 
@@ -454,10 +459,16 @@ export class PetEngine {
 
   private loadConfig(): PetConfig {
     const stored = readJson<Partial<PetConfig>>(`${NS}.config.${this.profileId}`, {})
-    const base = this.native
-      ? { ...DEFAULT_CONFIG, scale: ANDROID_DEFAULT_SCALE, themeMode: 'auto' as const, palette: 'sky' as const }
-      : DEFAULT_CONFIG
-    return { ...base, ...stored }
+    const config = { ...DEFAULT_CONFIG, ...stored }
+    if (this.native) {
+      config.scale = androidScale(stored.scale ?? ANDROID_DEFAULT_SCALE)
+      // Migrate explicit day/night choices from the old palette selector.
+      config.theme = stored.themeMode === 'day' || stored.themeMode === 'night'
+        ? stored.themeMode : config.theme
+      config.themeMode = config.theme
+      config.palette = 'black'
+    }
+    return config
   }
 
   getConfig(): PetConfig {
@@ -467,13 +478,21 @@ export class PetEngine {
   setConfig(patch: Partial<PetConfig>): PetConfig {
     const beforeSkin = this.config.currentSkin
     this.config = { ...this.config, ...patch }
+    if (this.native) {
+      this.config.scale = androidScale(this.config.scale)
+      this.config.themeMode = this.config.theme
+    }
+    if (patch.eventsEnabled === false && this.activeEvent) {
+      window.clearTimeout(this.activeEvent.timer)
+      this.activeEvent = null
+      this.fire('event', null)
+    }
     writeJson(`${NS}.config.${this.profileId}`, this.config)
     this.emitConfig()
     if (beforeSkin !== this.config.currentSkin || 'flavorMode' in patch) {
       void this.emitFlavor()
       this.updateProfileMeta({ skinId: this.config.currentSkin })
     }
-    if ('scale' in patch || 'topmost' in patch) this.fire('config', { ...this.config })
     return { ...this.config }
   }
 
@@ -648,8 +667,8 @@ export class PetEngine {
     writeJson(`${NS}.config.${id}`, {
       ...DEFAULT_CONFIG,
       scale: ANDROID_DEFAULT_SCALE,
-      themeMode: 'auto',
-      palette: 'sky',
+      themeMode: 'night',
+      palette: 'black',
       currentSkin: meta.skinId
     })
     return this.listProfiles()

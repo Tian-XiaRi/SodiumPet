@@ -53,24 +53,31 @@ class MenuOverlayView(
             setPadding(dp(8), dp(2), dp(8), dp(10))
         })
 
-        item(content, "放大一点") { act { service.adjustScale(0.1f) } }
-        item(content, "缩小一点") { act { service.adjustScale(-0.1f) } }
-        divider(content)
         item(content, "聊天") { act { service.openUi("chat", "", "") } }
         item(content, "投喂") { act { service.openUi("panel", "feed", "") } }
-        item(content, "面板") { act { service.openUi("panel", "panel", "") } }
         item(content, "互动") { act { service.openUi("panel", "interact", "") } }
-        item(content, "商店") { act { service.openUi("panel", "shop", "") } }
-        item(content, "设置") { act { service.openUi("panel", "settings", "") } }
-        item(content, "资料库") { act { service.openUi("storage", "", "") } }
-        divider(content)
-        item(content, "睡觉 / 叫醒") { act { service.engineCommand("action", "[\"sleep\"]") } }
-        item(content, "取消当前活动") { act { service.engineCommand("action", "[\"canceljob\"]") } }
+        item(content, "面板") { act { service.openUi("panel", "panel", "") } }
         item(content, "收起桌宠") { act { service.toggleVisibility() } }
-        item(content, "退出") { act { service.quitApp() } }
+        divider(content)
+        val more = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        item(content, "更多操作") {
+            more.visibility = if (more.visibility == View.GONE) View.VISIBLE else View.GONE
+        }
+        content.addView(more)
+        item(more, "放大一点") { act { service.adjustScale(0.1f) } }
+        item(more, "缩小一点") { act { service.adjustScale(-0.1f) } }
+        item(more, "商店") { act { service.openUi("panel", "shop", "") } }
+        item(more, "设置") { act { service.openUi("panel", "settings", "") } }
+        item(more, "资料库") { act { service.openUi("storage", "", "") } }
+        item(more, "睡觉 / 叫醒") { act { service.engineCommand("action", "[\"sleep\"]") } }
+        item(more, "取消当前活动") { act { service.engineCommand("action", "[\"canceljob\"]") } }
+        item(more, "退出") { act { service.quitApp() } }
 
         val scroll = ScrollView(context).apply {
-            isFillViewport = true
+            isFillViewport = false
             addView(
                 content,
                 ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -78,7 +85,7 @@ class MenuOverlayView(
         }
         addView(
             scroll,
-            LayoutParams(dp(200), dp(520)).apply { gravity = Gravity.CENTER }
+            LayoutParams(dp(240), LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER }
         )
     }
 
@@ -104,6 +111,8 @@ class MenuOverlayView(
         parent.addView(TextView(context).apply {
             text = label
             setTextColor(colors.onSurface)
+            minHeight = dp(46)
+            gravity = Gravity.CENTER_VERTICAL
             textSize = 15f
             setPadding(dp(10), dp(11), dp(10), dp(11))
             isClickable = true

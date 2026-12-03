@@ -27,6 +27,7 @@ export default function App(): React.ReactElement {
   const draggingRef = useRef(false)
   const lastMoodRef = useRef<string>('')
   const previewSkin = new URLSearchParams(window.location.search).get('skin')
+  const android = hostPlatform() === 'android'
 
   useEffect(() => {
     let disposed = false
@@ -59,12 +60,19 @@ export default function App(): React.ReactElement {
         }
         if (!stageRef.current) throw new Error('舞台节点未就绪')
 
-        await adapter.mount(stageRef.current, {
-          w: DESIGN_W * cfgRef.current.scale,
-          h: DESIGN_H * cfgRef.current.scale
+        const stage = stageRef.current
+        const size = () => ({
+          w: android ? stage.clientWidth : DESIGN_W * cfgRef.current.scale,
+          h: android ? stage.clientHeight : DESIGN_H * cfgRef.current.scale
         })
+        await adapter.mount(stage, size())
+        if (disposed) {
+          adapter.destroy()
+          return
+        }
         adapterRef.current = adapter
-        adapter.resize(DESIGN_W * cfgRef.current.scale, DESIGN_H * cfgRef.current.scale)
+        const { w, h } = size()
+        adapter.resize(w, h)
         void adapter.play(skin.motions?.idle ?? 'Idle', true)
         loadedSkinRef.current = cfgRef.current.currentSkin || 'xiaona'
         {
@@ -129,13 +137,23 @@ export default function App(): React.ReactElement {
     applyAppTheme(cfg)
     const w = DESIGN_W * cfg.scale
     const h = DESIGN_H * cfg.scale
-    adapterRef.current?.resize(w, h)
+    if (!android) adapterRef.current?.resize(w, h)
     if (!cfg.eyeFollow) adapterRef.current?.lookAt?.(-1, -1)
     // 只有模型已经挂载完成（记录过皮肤）且皮肤确实变了才重载，避免启动时的无限重载循环
     if (loadedSkinRef.current && (cfg.currentSkin || 'xiaona') !== loadedSkinRef.current) {
       window.location.reload()
     }
   }, [cfg])
+
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!android || !stage) return
+    const observer = new ResizeObserver(() => {
+      if (stage.clientWidth && stage.clientHeight) adapterRef.current?.resize(stage.clientWidth, stage.clientHeight)
+    })
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [android])
 
   function showToast(text: string): void {
     setToast(text)
@@ -156,6 +174,7 @@ export default function App(): React.ReactElement {
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>): void {
     if (previewSkin) return
     if (e.button !== 0) return
+    if (android && cfg.eyeFollow) adapterRef.current?.lookAt?.(e.clientX, e.clientY)
     // 遇水危机：点击 = 擦干
     if (eventInfo) {
       api()?.eventResolve(eventInfo.id)
@@ -169,6 +188,7 @@ export default function App(): React.ReactElement {
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>): void {
+    if (android && cfg.eyeFollow && e.buttons) adapterRef.current?.lookAt?.(e.clientX, e.clientY)
     const d = dragRef.current
     if (!d.active) return
     if (e.buttons === 0) {
@@ -221,7 +241,10 @@ export default function App(): React.ReactElement {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerCancel={() => {
+        dragRef.current.moved = true
+        endDrag()
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -238,7 +261,8 @@ export default function App(): React.ReactElement {
       <div
         ref={stageRef}
         className="pet-stage"
-        style={{ width: stageW, height: stageH, left: -cfg.cropLeft, top: -cfg.cropTop }}
+        style={android ? { width: '100%', height: '100%' } :
+          { width: stageW, height: stageH, left: -cfg.cropLeft, top: -cfg.cropTop }}
       />
       {error && <div className="pet-error">加载失败：{error}</div>}
       {hint && !error && (
