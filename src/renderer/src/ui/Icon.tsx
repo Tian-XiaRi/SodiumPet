@@ -1,4 +1,5 @@
 import React from 'react'
+import { petAsset } from '../platform/host'
 
 /** 图标渲染：普通 emoji 直接显示，img:xxx 显示图片 */
 export function Icon({ value, className }: { value?: string; className?: string }): React.ReactElement | null {
@@ -7,7 +8,7 @@ export function Icon({ value, className }: { value?: string; className?: string 
     return (
       <img
         className={(className ? className + ' ' : '') + 'icon-img'}
-        src={'pet://data/' + value.slice(4)}
+        src={petAsset('pet://data/' + value.slice(4))}
         alt=""
       />
     )

@@ -30,6 +30,8 @@ export interface PetApi {
   relaunchApp: () => void
   openDataDir: () => void
   openDetail: () => void
+  /** 安卓：打开全屏 AI 对话页 */
+  openChat?: () => void
   setChatExpanded: (open: boolean) => void
   openEditor: () => void
   getCatalog: () => Promise<{ items: unknown[]; jobs: unknown[] }>
@@ -115,7 +117,15 @@ export interface PetApi {
   getKb: () => Promise<Array<{ name: string; chars: number }>>
   addKb: (name: string) => Promise<Array<{ name: string; chars: number }>>
   delKb: (name: string) => Promise<Array<{ name: string; chars: number }>>
+  /** 安卓：系统文件选择器导入文件袋 */
+  importFiles?: () => Promise<FileMeta[]>
   getBubble: () => Promise<{ text: string; duration: number; at: number } | null>
+  /** 安卓：对话记录与流式事件 */
+  getChatLog?: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
+  onChat?: (
+    cb: (m: { event: 'user' | 'start' | 'chunk' | 'end' | 'error' | 'clear'; text?: string }) => void
+  ) => () => void
+  clearChat?: () => Promise<void>
 }
 
 declare global {

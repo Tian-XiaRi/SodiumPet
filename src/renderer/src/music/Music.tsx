@@ -1,5 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import { petAsset } from '../platform/host'
+import { applyAppTheme, resolveTheme } from '../platform/theme'
 import './music.css'
 
 interface Track {
@@ -56,8 +58,14 @@ export default function Music(): React.ReactElement {
 
   useEffect(() => {
     api()?.setPanelTitle('本地音乐')
-    void api()?.getConfig().then((c) => setTheme(c.theme))
-    const offCfg = api()?.onConfig((c) => setTheme(c.theme))
+    void api()?.getConfig().then((c) => {
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
+    })
+    const offCfg = api()?.onConfig((c) => {
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
+    })
     void api()?.getMusicBase().then(setBase)
     void api()?.getMusicPlaylist().then(setPlaylist)
     void api()
@@ -249,7 +257,7 @@ export default function Music(): React.ReactElement {
               src={
                 base
                   ? base + current.file.split('/').map(encodeURIComponent).join('/')
-                  : 'pet://music/' + current.file.split('/').map(encodeURIComponent).join('/')
+                  : petAsset('pet://music/' + current.file.split('/').map(encodeURIComponent).join('/'))
               }
               loop={loop}
               onPlay={() => setPlaying(true)}

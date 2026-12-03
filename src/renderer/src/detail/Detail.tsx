@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import { petAsset } from '../platform/host'
+import { applyAppTheme, resolveTheme } from '../platform/theme'
 import { ITEMS, JOBS, expProgress, jobMaxMult, levelOf } from '../../../shared/petState'
 import type { PetSave } from '../../../shared/petState'
 import { LEVEL_CAP_NORMAL } from '../../../shared/petState'
@@ -95,11 +97,12 @@ export default function Detail(): React.ReactElement {
       }
     })
     void a?.getConfig().then((c) => {
-      setTheme(c.theme)
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
       const mode = c.flavorMode || 'auto'
       if (mode === 'chemistry') return setFlavor('chemistry')
       if (mode === 'normal') return setFlavor('normal')
-      void fetch('pet://skins/' + (c.currentSkin || 'xiaona') + '/skin.json')
+      void fetch(petAsset('pet://skins/' + (c.currentSkin || 'xiaona') + '/skin.json'))
         .then((r) => (r.ok ? r.json() : null))
         .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
         .catch(() => setFlavor('chemistry'))

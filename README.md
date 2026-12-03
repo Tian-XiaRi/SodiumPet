@@ -14,6 +14,7 @@
 | 平台 | 状态 | 仓库 |
 |---|---|---|
 | Windows 10/11 | 官方版本，本仓库 | 就是这里 |
+| Android 8.0+ | 悬浮桌宠 + 完整面板（WebView 复用同一套界面） | 本仓库 `android/`，见 [docs/ANDROID.md](docs/ANDROID.md) |
 | Linux（X11 / Wayland） | 社区移植版（XWayland + KDE 全局光标桥接 + 安装脚本） | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) |
 
 > **Linux 版说明**：由社区基于本仓库移植，新增 Linux 桌面支持——默认通过 XWayland 保留透明置顶 / 拖拽 / 鼠标穿透，KDE Plasma 下用 KWin 脚本桥接全局光标，附 `scripts/linux/install.sh` 一键安装与自启动。本仓库保持 Windows 官方版本；Linux 相关问题请到该移植仓库提 issue。
@@ -99,6 +100,7 @@ src/
   shared/      共享逻辑（状态模型、元素表、成就、对话、目录、MOD）
 assets/skins    内置皮肤（xiaona）
 assets/stickers 表情包（可用于底栏图标/应用图标）
+android/        Android 宿主工程（悬浮桌宠服务 + WebView 界面，见 docs/ANDROID.md）
 ```
 
 ## MOD
@@ -168,6 +170,8 @@ npm run build
 npm run dist:win     # Windows：release/SodiumPet-0.1.6-win64.zip
 npm run dist:linux   # Linux：AppImage + deb（需在 Linux 上执行）
 npm run dist:mac     # macOS：dmg + zip（需在 macOS 上执行）
+
+npm run android:apk  # Android：android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 打 tag（如 `v0.1.6`）推送到 GitHub 会触发 `.github/workflows/release.yml`，自动构建三平台产物并附到 Release。

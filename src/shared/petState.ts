@@ -269,6 +269,10 @@ export interface ActionResult {
 export interface PetConfig {
   scale: number
   theme: 'day' | 'night'
+  /** 外观模式：跟随系统 / 日间 / 夜间 */
+  themeMode?: 'auto' | 'day' | 'night'
+  /** 配色预设（Material 3 色板） */
+  palette?: 'black' | 'white' | 'sky'
   accent: string
   eyeFollow: boolean
   autoBuy: boolean
@@ -306,6 +310,8 @@ export const DESIGN_H = 470
 export const DEFAULT_CONFIG: PetConfig = {
   scale: 1,
   theme: 'night',
+  themeMode: 'auto',
+  palette: 'black',
   accent: '#ffd54a',
   eyeFollow: false,
   autoBuy: false,

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { petAsset } from '../platform/host'
+import { applyAppTheme } from '../platform/theme'
 import type { FileMeta, PhotoMeta } from '../../../shared/media'
 import '../panel/panel.css'
 import './storage.css'
@@ -34,8 +36,7 @@ export default function Storage(): React.ReactElement {
   useEffect(() => {
     const a = api()
     const applyTheme = (c: { theme: string; accent: string }): void => {
-      document.documentElement.dataset.theme = c.theme
-      document.documentElement.style.setProperty('--accent', c.accent)
+      applyAppTheme(c as never)
     }
     void a?.getConfig().then(applyTheme)
     const offCfg = a?.onConfig(applyTheme)
@@ -73,6 +74,11 @@ export default function Storage(): React.ReactElement {
           <button className="mini" onClick={() => void api()?.importPhotos()}>
             导入照片
           </button>
+          {api()?.platform === 'android' && (
+            <button className="mini" onClick={() => void api()?.importFiles?.()}>
+              导入文件
+            </button>
+          )}
           <button className="icon-btn" onClick={() => window.close()} title="关闭">
             ✕
           </button>
@@ -107,7 +113,7 @@ export default function Storage(): React.ReactElement {
         <div className="photo-grid">
           {shown.map((p) => (
             <div className="photo-cell" key={p.id}>
-              <img className="photo-big" src={`pet://photos/${p.file}`} alt="" />
+              <img className="photo-big" src={petAsset(`pet://photos/${p.file}`)} alt="" />
               <div className="photo-cell-foot">
                 <button
                   className="mini"

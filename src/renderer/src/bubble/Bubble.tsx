@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { applyAppTheme } from '../platform/theme'
 import './bubble.css'
 
 export default function Bubble(): React.ReactElement | null {
@@ -19,8 +20,7 @@ export default function Bubble(): React.ReactElement | null {
     }
 
     const applyTheme = (c: { theme: string; accent: string }): void => {
-      document.documentElement.dataset.theme = c.theme
-      document.documentElement.style.setProperty('--accent', c.accent)
+      applyAppTheme(c as never)
     }
     const a = api()
     void a?.getConfig().then(applyTheme)

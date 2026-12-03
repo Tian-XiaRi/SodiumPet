@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { applyAppTheme } from '../platform/theme'
+import { petAsset } from '../platform/host'
 import { iconUrl } from '../ui/iconUrl'
 import type { PetSave } from '../../../shared/petState'
 import './menu.css'
@@ -34,8 +36,7 @@ export default function Menu(): React.ReactElement {
       tabIcons?: Record<string, string>
     }): void => {
       setTabIcons(c.tabIcons ?? {})
-      document.documentElement.dataset.theme = c.theme
-      document.documentElement.style.setProperty('--accent', c.accent)
+      applyAppTheme(c as never)
     }
     void api()?.getConfig().then((c2) => {
       applyTheme(c2)
@@ -43,7 +44,7 @@ export default function Menu(): React.ReactElement {
       void api()?.getFlavor().then((f) => setFlavor(f === 'normal' ? 'normal' : 'chemistry')).catch(() => setFlavor('chemistry'))
       return () => offFlavor?.()
       const skinId = (c2 as { currentSkin?: string }).currentSkin || 'xiaona'
-      void fetch('pet://skins/' + skinId + '/skin.json')
+      void fetch(petAsset('pet://skins/' + skinId + '/skin.json'))
         .then((r) => (r.ok ? r.json() : null))
         .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
         .catch(() => setFlavor('chemistry'))

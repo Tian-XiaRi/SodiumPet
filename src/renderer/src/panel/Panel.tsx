@@ -21,6 +21,8 @@ import {
   type StatKey
 } from '../../../shared/petState'
 import { api } from '../api'
+import { petAsset } from '../platform/host'
+import { applyAppTheme, PALETTE_META, resolveTheme, type Palette, type ThemeMode } from '../platform/theme'
 import { Icon } from '../ui/Icon'
 import { iconUrl } from '../ui/iconUrl'
 import { elementOf, MAX_LEVEL } from '../../../shared/elements'
@@ -140,6 +142,7 @@ function effectText(item: Item, flavor: Flavor): string {
 }
 
 export default function Panel(): React.ReactElement {
+  const isAndroid = api()?.platform === 'android'
   const [state, setState] = useState<PetSave | null>(null)
   const [cfg, setCfg] = useState<PetConfig | null>(null)
   const [dataDir, setDataDir] = useState<{ home: string; portable: boolean } | null>(null)
@@ -260,7 +263,7 @@ export default function Panel(): React.ReactElement {
       void a?.getFlavor().then((f) => setFlavor(f === 'normal' ? 'normal' : 'chemistry')).catch(() => setFlavor('chemistry'))
       return
       const id = cfg2.currentSkin || 'xiaona'
-      void fetch('pet://skins/' + id + '/skin.json')
+      void fetch(petAsset('pet://skins/' + id + '/skin.json'))
         .then((r) => (r.ok ? r.json() : null))
         .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
         .catch(() => setFlavor('chemistry'))
@@ -342,29 +345,14 @@ export default function Panel(): React.ReactElement {
 
   useEffect(() => {
     if (!cfg) return
-    document.documentElement.dataset.theme = cfg.theme
-    document.documentElement.style.setProperty('--accent', cfg.accent)
-
-    // 日间模式直接把关键文字刷成深色，避免被其它样式覆盖
-    const day = cfg.theme === 'day'
-    const root = document.querySelector<HTMLElement>('.panel')
-    if (root) {
-      root.style.background = day ? '#eef2f8' : '#0d1017'
-      root.style.color = day ? '#1b2434' : '#e8edf7'
-    }
-    document
-      .querySelectorAll<HTMLElement>('.panel-sub, .panel-sub span, .detail-bar, .detail-bar span, .status-line, .exp-row, .stat-label')
-      .forEach((el) => {
-        el.style.color = day ? '#2c3a50' : ''
-        el.style.background = 'transparent'
-      })
+    applyAppTheme(cfg)
   }, [cfg])
 
   if (!state) {
     return (
       <div
       className="panel"
-      style={cfg?.theme === 'day' ? { background: '#eef2f8', color: '#1b2434' } : undefined}
+      style={cfg && resolveTheme(cfg) === 'day' ? { background: '#eef2f8', color: '#1b2434' } : undefined}
     >
         <div className="panel-loading">读档中…</div>
       </div>
@@ -418,9 +406,16 @@ export default function Panel(): React.ReactElement {
           </div>
 
         </div>
-        <button className="icon-btn" onClick={() => api()?.closePanel()} title="关闭">
-          ✕
-        </button>
+        <div className="panel-head-actions">
+          {api()?.platform === 'android' && (
+            <button className="icon-btn" onClick={() => api()?.openChat?.()} title="聊天">
+              聊天
+            </button>
+          )}
+          <button className="icon-btn" onClick={() => api()?.closePanel()} title="关闭">
+            ✕
+          </button>
+        </div>
       </header>
 
       <div className="panel-body">
@@ -932,7 +927,7 @@ export default function Panel(): React.ReactElement {
                   <div className="shop-grid">
                     {pageItems.map((p) => (
                 <div className="card photo-card" key={p.id}>
-                  <img className="photo" src={`pet://photos/${p.file}`} alt="" />
+                  <img className="photo" src={petAsset(`pet://photos/${p.file}`)} alt="" />
                   <div className="card-foot">
                     <button
                       className="mini"
@@ -1031,7 +1026,7 @@ export default function Panel(): React.ReactElement {
                   api()?.quit()
                 }}
               >
-                {quitConfirm ? '再点一次确认退出' : '⏻ 退出桌宠'}
+                {quitConfirm ? '再点一次确认退出' : '退出桌宠'}
               </button>
             </aside>
 
@@ -1051,34 +1046,38 @@ export default function Panel(): React.ReactElement {
               <div className="settings-body">
                 {setSec === 'graphic' && (
                   <>
-                    <div className="toggle-row">
-                      <span>总在最前</span>
-                      <input
-                        type="checkbox"
-                        checked={cfg.topmost}
-                        onChange={(e) => void patchConfig({ topmost: e.target.checked })}
-                      />
-                    </div>
-                    <div className="toggle-row">
-                      <span>鼠标穿透（点不到她）</span>
-                      <input
-                        type="checkbox"
-                        checked={cfg.clickThrough}
-                        onChange={(e) => void patchConfig({ clickThrough: e.target.checked })}
-                      />
-                    </div>
-                    <p className="tips">
-                      开了之后左键、右键都点不到她——想关掉：右键任务栏托盘里的小钠图标 →「打开面板」，
-                      再回到这里取消勾选（托盘菜单也能直接打开面板）。
-                    </p>
-                    <div className="toggle-row">
-                      <span>全屏游戏时自动收起</span>
-                      <input
-                        type="checkbox"
-                        checked={cfg.autoHideFullscreen !== false}
-                        onChange={(e) => void patchConfig({ autoHideFullscreen: e.target.checked })}
-                      />
-                    </div>
+                    {!isAndroid && (
+                      <>
+                        <div className="toggle-row">
+                          <span>总在最前</span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.topmost}
+                            onChange={(e) => void patchConfig({ topmost: e.target.checked })}
+                          />
+                        </div>
+                        <div className="toggle-row">
+                          <span>鼠标穿透（点不到她）</span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.clickThrough}
+                            onChange={(e) => void patchConfig({ clickThrough: e.target.checked })}
+                          />
+                        </div>
+                        <p className="tips">
+                          开了之后左键、右键都点不到她——想关掉：右键任务栏托盘里的小钠图标 →「打开面板」，
+                          再回到这里取消勾选（托盘菜单也能直接打开面板）。
+                        </p>
+                        <div className="toggle-row">
+                          <span>全屏游戏时自动收起</span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.autoHideFullscreen !== false}
+                            onChange={(e) => void patchConfig({ autoHideFullscreen: e.target.checked })}
+                          />
+                        </div>
+                      </>
+                    )}
                     <div className="toggle-row">
                       <span>拖到屏幕边缘时自动吸附</span>
                       <input
@@ -1087,19 +1086,23 @@ export default function Panel(): React.ReactElement {
                         onChange={(e) => void patchConfig({ edgeSnap: e.target.checked })}
                       />
                     </div>
-                    <div className="toggle-row">
-                      <span>开机自启</span>
-                      <input
-                        type="checkbox"
-                        checked={!!cfg.autoStart}
-                        onChange={(e) => void patchConfig({ autoStart: e.target.checked })}
-                      />
-                    </div>
-                    <p className="tips">
-                      显示模式变化时（切全屏多半会触发）自动把她收起来，退出游戏后再放回来。
-                      独占全屏下 Windows 不允许任何窗口覆盖，玩游戏建议用「无边框窗口」模式；
-                      任何时候都可以按 {hotkey || '全局快捷键（已被占用）'} 手动收起 / 唤出。
-                    </p>
+                    {!isAndroid && (
+                      <>
+                        <div className="toggle-row">
+                          <span>开机自启</span>
+                          <input
+                            type="checkbox"
+                            checked={!!cfg.autoStart}
+                            onChange={(e) => void patchConfig({ autoStart: e.target.checked })}
+                          />
+                        </div>
+                        <p className="tips">
+                          显示模式变化时（切全屏多半会触发）自动把她收起来，退出游戏后再放回来。
+                          独占全屏下 Windows 不允许任何窗口覆盖，玩游戏建议用「无边框窗口」模式；
+                          任何时候都可以按 {hotkey || '全局快捷键（已被占用）'} 手动收起 / 唤出。
+                        </p>
+                      </>
+                    )}
                     <label className="field">
                       <span>缩放等级</span>
                       <input
@@ -1113,33 +1116,59 @@ export default function Panel(): React.ReactElement {
                       <b className="set-value">{cfg.scale.toFixed(2)}</b>
                     </label>
                     <div className="field">
-                      <span>主题</span>
-                      <select
-                        className="text-input"
-                        value={cfg.theme === 'night' ? 'night' : 'day'}
-                        onChange={(e) =>
-                          void patchConfig({ theme: e.target.value === 'night' ? 'night' : 'day' })
-                        }
-                      >
-                        <option value="night">原版默认（深色）</option>
-                        <option value="day">日间（浅色）</option>
-                      </select>
-                    </div>
-                    <div className="field">
-                      <span>主色</span>
-                      <div className="swatches">
-                        {['#ffd54a', '#6fc8ff', '#ff8fb1', '#8ef0b0', '#cf9bff'].map((color) => (
+                      <span>外观</span>
+                      <div className="chips">
+                        {(
+                          [
+                            ['auto', '跟随系统'],
+                            ['day', '日间'],
+                            ['night', '夜间']
+                          ] as Array<[ThemeMode, string]>
+                        ).map(([id, label]) => (
                           <button
-                            key={color}
-                            className={'swatch' + (cfg.accent === color ? ' on' : '')}
-                            style={{ background: color }}
-                            onClick={() => void patchConfig({ accent: color })}
-                          />
+                            key={id}
+                            className={'chip' + ((cfg.themeMode ?? 'auto') === id ? ' on' : '')}
+                            onClick={() => void patchConfig({ themeMode: id })}
+                          >
+                            {label}
+                          </button>
                         ))}
                       </div>
                     </div>
                     <div className="field">
-                      <span>裁掉顶部</span>
+                      <span>配色</span>
+                      <div className="chips">
+                        {PALETTE_META.map((p) => (
+                          <button
+                            key={p.id}
+                            title={p.hint}
+                            className={'chip' + ((cfg.palette ?? 'black') === p.id ? ' on' : '')}
+                            onClick={() => void patchConfig({ palette: p.id as Palette })}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {(cfg.palette ?? 'black') === 'black' && (
+                      <div className="field">
+                        <span>主色</span>
+                        <div className="swatches">
+                          {['#ffd54a', '#6fc8ff', '#ff8fb1', '#8ef0b0', '#cf9bff'].map((color) => (
+                            <button
+                              key={color}
+                              className={'swatch' + (cfg.accent === color ? ' on' : '')}
+                              style={{ background: color }}
+                              onClick={() => void patchConfig({ accent: color })}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {!isAndroid && (
+                      <>
+                        <div className="field">
+                          <span>裁掉顶部</span>
                       <input
                         type="range"
                         min={0}
@@ -1191,6 +1220,8 @@ export default function Panel(): React.ReactElement {
                       {Math.round(DESIGN_H * cfg.scale - cfg.cropTop - cfg.cropBottom)}
                       ，裁掉的部分不响应鼠标。穿透开启后请用托盘菜单关掉。
                     </p>
+                      </>
+                    )}
                   </>
                 )}
 
@@ -1238,51 +1269,55 @@ export default function Panel(): React.ReactElement {
                     </div>
                     <p className="tips">作息会让她到点自己睡觉 / 起床。</p>
 
-                    <div className="section-title">歌词浮窗</div>
-                    <div className="field">
-                      <span>浮窗底色</span>
-                      <input
-                        className="text-input"
-                        value={cfg.lyricBg}
-                        onChange={(e) => void patchConfig({ lyricBg: e.target.value })}
-                      />
-                    </div>
-                    <div className="field">
-                      <span>文字颜色</span>
-                      <input
-                        type="color"
-                        value={cfg.lyricColor}
-                        onChange={(e) => void patchConfig({ lyricColor: e.target.value })}
-                      />
-                    </div>
-                    <div className="field">
-                      <span>描边颜色</span>
-                      <input
-                        type="color"
-                        value={cfg.lyricOutline}
-                        onChange={(e) => void patchConfig({ lyricOutline: e.target.value })}
-                      />
-                    </div>
-                    <div className="field">
-                      <span>字号</span>
-                      <input
-                        type="range"
-                        min={14}
-                        max={40}
-                        step={1}
-                        value={cfg.lyricSize}
-                        onChange={(e) => void patchConfig({ lyricSize: Number(e.target.value) })}
-                      />
-                      <b className="set-value">{cfg.lyricSize}px</b>
-                    </div>
-                    <div className="new-profile">
-                      <button className="mini" onClick={() => api()?.openLyric()}>
-                        打开歌词浮窗
-                      </button>
-                      <button className="mini" onClick={() => api()?.openMusic()}>
-                        打开音乐播放器
-                      </button>
-                    </div>
+                    {!isAndroid && (
+                      <>
+                        <div className="section-title">歌词浮窗</div>
+                        <div className="field">
+                          <span>浮窗底色</span>
+                          <input
+                            className="text-input"
+                            value={cfg.lyricBg}
+                            onChange={(e) => void patchConfig({ lyricBg: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <span>文字颜色</span>
+                          <input
+                            type="color"
+                            value={cfg.lyricColor}
+                            onChange={(e) => void patchConfig({ lyricColor: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <span>描边颜色</span>
+                          <input
+                            type="color"
+                            value={cfg.lyricOutline}
+                            onChange={(e) => void patchConfig({ lyricOutline: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <span>字号</span>
+                          <input
+                            type="range"
+                            min={14}
+                            max={40}
+                            step={1}
+                            value={cfg.lyricSize}
+                            onChange={(e) => void patchConfig({ lyricSize: Number(e.target.value) })}
+                          />
+                          <b className="set-value">{cfg.lyricSize}px</b>
+                        </div>
+                        <div className="new-profile">
+                          <button className="mini" onClick={() => api()?.openLyric()}>
+                            打开歌词浮窗
+                          </button>
+                          <button className="mini" onClick={() => api()?.openMusic()}>
+                            打开音乐播放器
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
 

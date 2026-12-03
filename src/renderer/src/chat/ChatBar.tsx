@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { applyAppTheme } from '../platform/theme'
+import { petAsset } from '../platform/host'
 import { suggestions } from '../../../shared/dialogue'
 import type { PetSave } from '../../../shared/petState'
 import './chat.css'
@@ -34,13 +36,12 @@ export default function ChatBar(): React.ReactElement {
 
   useEffect(() => {
     const applyTheme = (c: { theme: string; accent: string; currentSkin?: string; flavorMode?: string }): void => {
-      document.documentElement.dataset.theme = c.theme
-      document.documentElement.style.setProperty('--accent', c.accent)
+      applyAppTheme(c as never)
       const mode = c.flavorMode || 'auto'
       if (mode === 'chemistry') setFlavor('chemistry')
       else if (mode === 'normal') setFlavor('normal')
       else {
-        void fetch('pet://skins/' + (c.currentSkin || 'xiaona') + '/skin.json')
+        void fetch(petAsset('pet://skins/' + (c.currentSkin || 'xiaona') + '/skin.json'))
           .then((r) => (r.ok ? r.json() : null))
           .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
           .catch(() => setFlavor('chemistry'))

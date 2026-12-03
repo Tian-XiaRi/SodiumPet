@@ -23,3 +23,14 @@ release/shot-*.png
 # 临时打包输出
 /release-new/
 /release-*/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/web/
+android/app/src/main/assets/skins/
+android/app/src/main/assets/lib/
+android/app/src/main/assets/stickers/

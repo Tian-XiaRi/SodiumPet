@@ -21,6 +21,26 @@
   justify-content: space-between;
   padding: 16px 18px 10px;
   -webkit-app-region: drag;
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+
+.panel-head-actions {
+  display: flex;
+  gap: 2px;
+}
+
+/* Android 全屏时收窄留白并让底部标签栏避开手势条 */
+body[data-platform='android'] .panel-body {
+  padding: 4px 12px 10px;
+}
+
+body[data-platform='android'] .panel-head {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+body[data-platform='android'] .tabs {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .icon-btn,

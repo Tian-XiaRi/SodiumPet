@@ -1,4 +1,5 @@
-﻿import type { AvatarAdapter, AvatarContext } from '../types'
+﻿import { petAsset } from '../../platform/host'
+import type { AvatarAdapter, AvatarContext } from '../types'
 
 /**
  * Live2D（Cubism 4/5）渲染器。
@@ -22,7 +23,7 @@ export class Live2DAdapter implements AvatarAdapter {
     this.host = host
 
     // Cubism Core 必须先于 live2d 插件加载
-    await loadScriptOnce('pet://lib/live2dcubismcore.min.js')
+    await loadScriptOnce(petAsset('pet://lib/live2dcubismcore.min.js'))
 
     const PIXI = await import('pixi.js')
     const { Live2DModel } = await import('pixi-live2d-display/cubism4')

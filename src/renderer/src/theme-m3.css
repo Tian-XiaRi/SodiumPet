@@ -1,0 +1,418 @@
+/* Material 3 风格外观层：只覆盖颜色/圆角/交互反馈，不改变布局结构 */
+
+:root {
+  --m3-radius: 18px;
+  --m3-radius-sm: 12px;
+  --m3-elev: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+/* ---------- 三套配色 × 日/夜 ---------- */
+
+:root[data-palette='white'] {
+  --m3-bg: #f5f7fb;
+  --m3-surface: #ffffff;
+  --m3-surface-2: #eef2f9;
+  --m3-on: #1b2434;
+  --m3-on-2: #5a6678;
+  --m3-outline: #d3dbe8;
+  --m3-container: #e3ecff;
+  --m3-on-container: #0b2a6b;
+  --m3-elev: 0 4px 14px rgba(24, 39, 75, 0.10);
+}
+
+:root[data-palette='white'][data-theme='night'] {
+  --m3-bg: #12151b;
+  --m3-surface: #1a1f27;
+  --m3-surface-2: #232a35;
+  --m3-on: #eef2fa;
+  --m3-on-2: #9aa7bd;
+  --m3-outline: #333c4b;
+  --m3-container: #243355;
+  --m3-on-container: #cfe0ff;
+  --m3-elev: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-palette='black'] {
+  --m3-bg: #0d1017;
+  --m3-surface: #151b26;
+  --m3-surface-2: #1c2433;
+  --m3-on: #e8edf7;
+  --m3-on-2: #8b96ab;
+  --m3-outline: #2a3446;
+  --m3-container: #2b2a1a;
+  --m3-on-container: #ffe9a3;
+}
+
+:root[data-palette='black'][data-theme='day'] {
+  --m3-bg: #f2f5fa;
+  --m3-surface: #ffffff;
+  --m3-surface-2: #e9eef6;
+  --m3-on: #1b2434;
+  --m3-on-2: #5a6678;
+  --m3-outline: #d7dfea;
+  --m3-container: #fff3c2;
+  --m3-on-container: #5a4300;
+  --m3-elev: 0 4px 14px rgba(24, 39, 75, 0.10);
+}
+
+:root[data-palette='sky'] {
+  --m3-bg: #081521;
+  --m3-surface: #0f2131;
+  --m3-surface-2: #153048;
+  --m3-on: #e6f3ff;
+  --m3-on-2: #93b4cf;
+  --m3-outline: #22415c;
+  --m3-container: #133a5c;
+  --m3-on-container: #cbe8ff;
+}
+
+:root[data-palette='sky'][data-theme='day'] {
+  --m3-bg: #eaf4ff;
+  --m3-surface: #ffffff;
+  --m3-surface-2: #dceeff;
+  --m3-on: #0d2436;
+  --m3-on-2: #4b6a85;
+  --m3-outline: #c3dcf2;
+  --m3-container: #d6ebff;
+  --m3-on-container: #063a63;
+  --m3-elev: 0 4px 14px rgba(10, 60, 110, 0.12);
+}
+
+/* ---------- 通用交互（M3 触感） ---------- */
+
+:root[data-m3='on'] button {
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+:root[data-m3='on'] button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* ---------- 面板 / 商店 / 任务 ---------- */
+
+:root[data-m3='on'] .panel,
+:root[data-m3='on'] .storage,
+:root[data-m3='on'] .detail,
+:root[data-m3='on'] .mchat {
+  background: var(--m3-bg);
+  color: var(--m3-on);
+}
+
+:root[data-m3='on'] .panel-head,
+:root[data-m3='on'] .storage-head,
+:root[data-m3='on'] .detail-head {
+  background: transparent;
+}
+
+:root[data-m3='on'] .panel-sub,
+:root[data-m3='on'] .panel-sub span,
+:root[data-m3='on'] .muted,
+:root[data-m3='on'] .row-sub,
+:root[data-m3='on'] .card-desc,
+:root[data-m3='on'] .detail-line {
+  color: var(--m3-on-2);
+}
+
+:root[data-m3='on'] .card,
+:root[data-m3='on'] .job,
+:root[data-m3='on'] .row,
+:root[data-m3='on'] .storage-section,
+:root[data-m3='on'] .daily-banner,
+:root[data-m3='on'] .ach,
+:root[data-m3='on'] .info-row,
+:root[data-m3='on'] .detail-table,
+:root[data-m3='on'] .detail-bar {
+  background: var(--m3-surface);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius);
+  box-shadow: var(--m3-elev);
+}
+
+:root[data-m3='on'] .daily-banner {
+  background: var(--m3-container);
+  color: var(--m3-on-container);
+}
+
+:root[data-m3='on'] .tabs {
+  background: var(--m3-surface);
+  border-top: 1px solid var(--m3-outline);
+}
+
+:root[data-m3='on'] .tab {
+  color: var(--m3-on-2);
+  border-radius: var(--m3-radius-sm);
+}
+
+:root[data-m3='on'] .tab.on {
+  color: var(--accent, #ffd54a);
+  background: var(--m3-surface-2);
+}
+
+:root[data-m3='on'] .mini,
+:root[data-m3='on'] .chip,
+:root[data-m3='on'] .action,
+:root[data-m3='on'] .side-item {
+  background: var(--m3-surface-2);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: 999px;
+}
+
+:root[data-m3='on'] .chip.on,
+:root[data-m3='on'] .action.primary {
+  background: var(--accent, #ffd54a);
+  color: #16181d;
+  border-color: transparent;
+}
+
+:root[data-m3='on'] .field .text-input,
+:root[data-m3='on'] .new-profile input,
+:root[data-m3='on'] .chat-input,
+:root[data-m3='on'] .mchat-inputbar input,
+:root[data-m3='on'] select,
+:root[data-m3='on'] input[type='text'],
+:root[data-m3='on'] input[type='date'] {
+  background: var(--m3-surface-2);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius-sm);
+}
+
+:root[data-m3='on'] .bar,
+:root[data-m3='on'] .exp-bar,
+:root[data-m3='on'] .job-bar {
+  background: var(--m3-surface-2);
+  border-radius: 999px;
+}
+
+:root[data-m3='on'] .icon-btn {
+  color: var(--m3-on-2);
+  border-radius: 999px;
+}
+
+:root[data-m3='on'] .icon-btn:hover {
+  background: var(--m3-surface-2);
+  color: var(--m3-on);
+}
+
+/* ---------- 气泡 / 菜单 / 对话条 ---------- */
+
+:root[data-m3='on'] .bubble-text {
+  background: var(--m3-surface);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius);
+  box-shadow: var(--m3-elev);
+}
+
+:root[data-m3='on'] .bubble-tail {
+  border-top-color: var(--m3-surface);
+}
+
+:root[data-m3='on'] .menu-bar,
+:root[data-m3='on'] .submenu,
+:root[data-m3='on'] .chat-bar {
+  background: var(--m3-surface);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius);
+  box-shadow: var(--m3-elev);
+}
+
+:root[data-m3='on'] .menu-item,
+:root[data-m3='on'] .submenu-item {
+  color: var(--m3-on);
+}
+
+:root[data-m3='on'] .menu-item.on {
+  color: var(--accent, #ffd54a);
+}
+
+:root[data-m3='on'] .chat-send,
+:root[data-m3='on'] .mchat-inputbar button {
+  background: var(--accent, #ffd54a);
+  border-color: transparent;
+  color: #16181d;
+  border-radius: 999px;
+}
+
+:root[data-m3='on'] .chat-suggest,
+:root[data-m3='on'] .mchat-quick button {
+  background: var(--m3-surface);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius);
+}
+
+/* ---------- 聊天页 ---------- */
+
+:root[data-m3='on'] .mchat-head,
+:root[data-m3='on'] .mchat-inputbar {
+  background: transparent;
+  border-color: var(--m3-outline);
+}
+
+:root[data-m3='on'] .mchat-bubble {
+  background: var(--m3-surface-2);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-radius);
+}
+
+:root[data-m3='on'] .mchat-msg.user .mchat-bubble {
+  background: var(--accent, #ffd54a);
+  border-color: transparent;
+  color: #16181d;
+}
+
+/* ---------- 提示 / 弹层 ---------- */
+
+:root[data-m3='on'] .toast,
+:root[data-m3='on'] .pet-toast {
+  background: var(--m3-surface);
+  color: var(--m3-on);
+  border: 1px solid var(--m3-outline);
+  border-radius: 999px;
+  box-shadow: var(--m3-elev);
+}
+
+/* ---------- 窄屏自适应（手机） ---------- */
+
+@media (max-width: 640px) {
+  :root[data-m3='on'] .panel-body {
+    padding: 4px 10px 8px;
+  }
+
+  :root[data-m3='on'] .tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :root[data-m3='on'] .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root[data-m3='on'] .tab {
+    flex: 0 0 auto;
+    padding: 11px 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* 互动页：侧栏变成横向分类条 */
+  :root[data-m3='on'] .interact-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :root[data-m3='on'] .interact-layout > .side,
+  :root[data-m3='on'] .interact-layout > aside {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    overflow-x: auto;
+    border-right: none;
+    padding-right: 0;
+    scrollbar-width: none;
+  }
+
+  :root[data-m3='on'] .interact-layout > .side::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root[data-m3='on'] .interact-layout .side-title {
+    display: none;
+  }
+
+  :root[data-m3='on'] .interact-layout .side-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--m3-surface-2);
+    border: 1px solid var(--m3-outline);
+  }
+
+  :root[data-m3='on'] .interact-layout .side-item.on {
+    background: var(--accent, #ffd54a);
+    color: #16181d;
+  }
+
+  :root[data-m3='on'] .info-col {
+    width: 100%;
+  }
+
+  /* 设置页：侧栏折叠成横向标签，搜索与重复的 tabs 收起 */
+  :root[data-m3='on'] .settings-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :root[data-m3='on'] .settings-side {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    overflow-x: auto;
+    border-right: none;
+    padding-right: 0;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+
+  :root[data-m3='on'] .settings-side::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root[data-m3='on'] .settings-side .set-search,
+  :root[data-m3='on'] .settings-tabs {
+    display: none;
+  }
+
+  :root[data-m3='on'] .settings-side .side-list {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  :root[data-m3='on'] .settings-side .side-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--m3-surface-2);
+    border: 1px solid var(--m3-outline);
+  }
+
+  :root[data-m3='on'] .settings-side .side-item.on {
+    background: var(--accent, #ffd54a);
+    color: #16181d;
+  }
+
+  :root[data-m3='on'] .settings-side .side-quit {
+    margin-left: auto;
+  }
+
+  /* 商品卡在窄屏放单列 */
+  :root[data-m3='on'] .shop-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :root[data-m3='on'] .shop-grid.wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-m3='on'] .detail-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  :root[data-m3='on'] .set-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+

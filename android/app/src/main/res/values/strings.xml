@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小钠桌宠</string>
+    <string name="overlay_channel">桌面桌宠</string>
+    <string name="overlay_notification">小钠正在桌面上陪着你</string>
+    <string name="overlay_open_panel">面板</string>
+    <string name="overlay_toggle">收起 / 显示</string>
+    <string name="overlay_quit">退出桌宠</string>
+    <string name="overlay_permission_hint">需要「显示在其他应用上层」权限，才能让小钠浮在桌面上。</string>
+    <string name="overlay_permission_go">去授权</string>
+    <string name="menu_title">小钠</string>
+</resources>

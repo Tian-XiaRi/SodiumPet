@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
+import { petAsset } from '../platform/host'
+import { applyAppTheme, resolveTheme } from '../platform/theme'
 import { CATEGORY_LABEL, LEVEL_CAP_NORMAL, type Item, type JobDef } from '../../../shared/petState'
 import {
   CATEGORY_COLORS,
@@ -98,7 +100,8 @@ export default function Editor(): React.ReactElement {
       setEvents(((c as { customEvents?: CustomEventDef[] }).customEvents ?? []) as CustomEventDef[])
     })
     void api()?.getConfig().then((c) => {
-      setTheme(c.theme)
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
       setLyric({
         lyricBg: c.lyricBg,
         lyricColor: c.lyricColor,
@@ -107,7 +110,10 @@ export default function Editor(): React.ReactElement {
       })
       setTabIcons(c.tabIcons ?? {})
     })
-    const offCfg = api()?.onConfig((c) => setTheme(c.theme))
+    const offCfg = api()?.onConfig((c) => {
+      applyAppTheme(c)
+      setTheme(resolveTheme(c))
+    })
     return () => offCfg?.()
   }, [])
 
@@ -553,7 +559,7 @@ export default function Editor(): React.ReactElement {
                     className={'sticker-cell' + (tabIcons[uiTab] === 'sticker:' + name ? ' on' : '')}
                     onClick={() => setTabIcons({ ...tabIcons, [uiTab]: 'sticker:' + name })}
                   >
-                    <img src={'pet://stickers/' + encodeURIComponent(name)} alt={name} />
+                    <img src={petAsset('pet://stickers/' + encodeURIComponent(name))} alt={name} />
                   </button>
                 ))}
               </div>

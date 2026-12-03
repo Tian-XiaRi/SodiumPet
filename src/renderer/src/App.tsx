@@ -4,6 +4,8 @@ import { DESIGN_H, DESIGN_W, DEFAULT_CONFIG, moodOf, type PetConfig } from '../.
 import { createAvatar } from './pet/createAvatar'
 import type { AvatarAdapter } from './pet/types'
 import { api } from './api'
+import { hostPlatform, petAsset } from './platform/host'
+import { applyAppTheme } from './platform/theme'
 import { Icon } from './ui/Icon'
 import './toast.css'
 
@@ -35,7 +37,7 @@ export default function App(): React.ReactElement {
         cfgRef.current = latest
         setCfg(latest)
         const skinId = latest.currentSkin || 'xiaona'
-        const baseUrl = `pet://skins/${skinId}/`
+        const baseUrl = petAsset(`pet://skins/${skinId}/`)
         let res = await fetch(`${baseUrl}skin.json`)
         if (!res.ok) {
           // 皮肤文件缺失/被杀软吞了：先让主进程自愈一次再重试
@@ -123,7 +125,7 @@ export default function App(): React.ReactElement {
   // 配置变化（缩放/裁剪）后按设计尺寸重排
   useEffect(() => {
     cfgRef.current = cfg
-    document.documentElement.dataset.theme = cfg.theme
+    applyAppTheme(cfg)
     const w = DESIGN_W * cfg.scale
     const h = DESIGN_H * cfg.scale
     adapterRef.current?.resize(w, h)
@@ -237,7 +239,11 @@ export default function App(): React.ReactElement {
         style={{ width: stageW, height: stageH, left: -cfg.cropLeft, top: -cfg.cropTop }}
       />
       {error && <div className="pet-error">加载失败：{error}</div>}
-      {hint && !error && <div className="pet-hint">拖动 · 单击摸头 · 右键面板</div>}
+      {hint && !error && (
+        <div className="pet-hint">
+          {hostPlatform() === 'android' ? '拖动 · 轻点摸头 · 长按菜单' : '拖动 · 单击摸头 · 右键面板'}
+        </div>
+      )}
       {toast && <div className="pet-toast">{toast}</div>}
       {eventInfo && (
         <div className="water-event">
