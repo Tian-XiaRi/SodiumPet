@@ -83,10 +83,21 @@ async function uploadGiteeAsset(releaseId, file) {
 async function pruneGitee() {
   if (!GT_TOKEN) return
   const releases = await api(`https://gitee.com/api/v5/repos/${GT_REPO}/releases?access_token=${GT_TOKEN}&per_page=100`)
+  // 按版本号降序（semver），不能依赖接口返回顺序
+  const verParts = (tag) => String(tag || '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0)
+  const cmpVer = (a, b) => {
+    const pa = verParts(a)
+    const pb = verParts(b)
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0)
+      if (d !== 0) return d
+    }
+    return 0
+  }
   const withAssets = releases
     .map((r) => ({ id: r.id, tag: r.tag_name, count: (r.assets || []).length }))
     .filter((r) => r.count > 0)
-    .slice(0, 40)
+    .sort((a, b) => cmpVer(b.tag, a.tag))
   const toPrune = withAssets.slice(KEEP)
   for (const r of toPrune) {
     const files = await api(`https://gitee.com/api/v5/repos/${GT_REPO}/releases/${r.id}/attach_files?access_token=${GT_TOKEN}`)
