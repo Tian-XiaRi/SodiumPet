@@ -11,8 +11,10 @@
     "start": "electron .",
     "dev": "node scripts/dev.mjs",
     "test:path": "node test/path-guard.test.mjs",
-    "pack": "electron-builder --win dir --x64 && node scripts/set-exe-meta.mjs",
-    "dist:win": "npm run pack && node scripts/make-zip.mjs",
+    "pack": "electron-builder --win dir --x64 && node scripts/set-exe-meta.mjs x64",
+    "pack:ia32": "electron-builder --win dir --ia32 && node scripts/set-exe-meta.mjs ia32",
+    "pack:both": "electron-builder --win dir --x64 --ia32 && node scripts/set-exe-meta.mjs",
+    "dist:win": "npm run pack:both && node scripts/make-zip.mjs",
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
     "postinstall": "node scripts/ensure-electron.mjs"
@@ -23,7 +25,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "electron": "^45.6.0",
+    "electron": "43.8.13",
     "electron-builder": "^24.13.3",
     "live2dcubismcore": "^1.0.2",
     "pixi-live2d-display": "0.4.0",
@@ -43,7 +45,6 @@
       "output": "release",
       "buildResources": "assets"
     },
-    "electronDist": "node_modules/electron/dist",
     "files": [
       "out/**/*",
       "assets/**/*",
@@ -75,7 +76,7 @@
         {
           "target": "zip",
           "arch": [
-            "x64"
+            "x64", "ia32"
           ]
         }
       ],
