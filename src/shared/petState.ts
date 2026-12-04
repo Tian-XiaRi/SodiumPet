@@ -79,6 +79,26 @@ export function clamp(v: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, v))
 }
 
+/**
+ * 状态条上限随等级增长：每到一个门槛 +10，门槛间隔逐级拉大。
+ * 5,15,30,50,75,105,140,180,225,275 级分别 +10，最高 200。
+ */
+export const STAT_CAP_TIERS = [5, 15, 30, 50, 75, 105, 140, 180, 225, 275]
+
+export function statCapForLevel(level: number): number {
+  return 100 + STAT_CAP_TIERS.filter((t) => level >= t).length * 10
+}
+
+/** 当前存档对应的状态上限（按等级算） */
+export function statCap(save: PetSave): number {
+  return statCapForLevel(levelOf(save.exp))
+}
+
+/** 按等级上限夹取 */
+export function clampStat(v: number, save: PetSave, min = 0): number {
+  return Math.max(min, Math.min(statCap(save), v))
+}
+
 export function createSave(now = Date.now()): PetSave {
   return {
     version: SAVE_VERSION,
@@ -198,6 +218,15 @@ export const ITEMS: Item[] = [
   { id: 'note', icon: '📝', name: '老师的批注', category: 'gift', price: 50, desc: '「此处配平有误」', effects: { mood: 7, bond: 4 }, descNormal: '「这次做得很好」', },
   { id: 'flamepin', icon: '🎇', name: '焰色反应标本', category: 'gift', price: 120, desc: '钠的黄色焰，装在小瓶里', effects: { mood: 20, bond: 8 }, descNormal: '橙色的小挂件，挂在包上' }
 ]
+
+// 心情 / 精力类道具正向加成统一 ×1.5（写进数据，商店、背包、编辑器显示一致）
+for (const it of ITEMS) {
+  const eff = it.effects as Record<string, number>
+  for (const k of ['mood', 'electron']) {
+    const v = eff?.[k]
+    if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
+  }
+}
 
 export function itemById(id: string): Item | undefined {
   return ITEMS.find((i) => i.id === id)
@@ -338,28 +367,29 @@ export const DEFAULT_CONFIG: PetConfig = {
   autoHideFullscreen: true
 }
 
-export function applyElapsed(save: PetSave, seconds: number, now = Date.now()): void {
+export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), countPlaytime = true): void {
   if (seconds <= 0) return
   if (!save.counters) save.counters = {}
   const m = seconds / 60
-  save.playtimeMs += Math.max(0, seconds) * 1000
+  // 只有「程序开着」的时间才计入累计在线；关闭期间只结算状态掉落
+  if (countPlaytime) save.playtimeMs += Math.max(0, seconds) * 1000
   const s = save.stats
   const asleep = save.sleeping
   const slow = asleep ? 0.5 : 1
 
-  s.satiety = clamp(s.satiety - DECAY_PER_MIN.satiety * m * slow)
-  s.paraffin = clamp(s.paraffin - DECAY_PER_MIN.paraffin * m * slow)
+  s.satiety = clampStat(s.satiety - DECAY_PER_MIN.satiety * m * slow, save)
+  s.paraffin = clampStat(s.paraffin - DECAY_PER_MIN.paraffin * m * slow, save)
   const oxRate = DECAY_PER_MIN.oxidation * (s.paraffin < 20 ? 2 : 1) * slow
-  s.oxidation = clamp(s.oxidation + oxRate * m)
+  s.oxidation = clampStat(s.oxidation + oxRate * m, save)
 
   if (asleep) {
-    s.electron = clamp(s.electron + 0.35 * m)
-    s.mood = clamp(s.mood + 0.05 * m)
+    s.electron = clampStat(s.electron + 0.35 * m, save)
+    s.mood = clampStat(s.mood + 0.05 * m, save)
   } else {
-    s.electron = clamp(s.electron - DECAY_PER_MIN.electron * m)
+    s.electron = clampStat(s.electron - DECAY_PER_MIN.electron * m, save)
   }
   const moodRate = DECAY_PER_MIN.mood * (s.satiety < 20 || s.oxidation > 70 ? 1.5 : 1)
-  if (!asleep) s.mood = clamp(s.mood - moodRate * m)
+  if (!asleep) s.mood = clampStat(s.mood - moodRate * m, save)
 
   if (save.job && now >= save.job.endAt) {
     const job = save.job
@@ -467,7 +497,7 @@ export function useItem(save: PetSave, itemId: string): ActionResult {
   save.inventory[itemId] = count - 1
   const factor = item.liked ? 1.2 : 1
   for (const [k, v] of Object.entries(item.effects)) {
-    save.stats[k as StatKey] = clamp(save.stats[k as StatKey] + Math.round(v * factor))
+    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor), save)
   }
   save.exp += item.exp ?? Math.min(15, Math.max(2, Math.round(item.price / 4)))
   return {
@@ -513,7 +543,7 @@ export function startJob(save: PetSave, jobId: string, now = Date.now(), mult = 
 export function rest(save: PetSave, now = Date.now()): ActionResult {
   const until = save.cooldowns.rest ?? 0
   if (now < until) return { ok: false, message: `还要等 ${Math.ceil((until - now) / 1000)} 秒` }
-  save.stats.electron = clamp(save.stats.electron + 25)
+  save.stats.electron = clampStat(save.stats.electron + 25, save)
   save.cooldowns.rest = now + 180_000
   return { ok: true, message: '休息了一会儿' }
 }

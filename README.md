@@ -9,6 +9,15 @@
 > 内置角色「小钠」= 钠（Na）拟人，来自 EL-Cross-Lab。也支持导入任意 Live2D 模型，并按「普通桌宠」风格使用。
 > **仓库**：GitHub（主）<https://github.com/Tian-XiaRi/SodiumPet> · Gitee 国内镜像 <https://gitee.com/TianXiaRi/sodium-pet> · 欢迎 PR / issue
 
+## 关于维护
+
+本项目为**个人兴趣开源**，作者目前**学业繁忙**，**随缘修 Bug**。
+
+- 不保证及时回复 issue / PR，也不承诺固定的更新节奏；
+- 欢迎 **Fork（分支）** 自行修改，也欢迎提 **PR（合并请求）**，能合的都会合；
+- 如果你急着用某个修复，Fork 后自己改是最快的路径；
+- 二次分发请遵守 MIT 许可并保留原作者署名。
+
 ## 平台支持
 
 | 平台 | 状态 | 仓库 |
@@ -26,9 +35,9 @@
 > ⚠️ **不要点仓库右上角的 "Code → Download ZIP"**：那是**源代码**，里面没有 exe（`out/`、`release/` 都不入库）。要能直接运行的版本，请从 **Releases** 下载。
 
 - **GitHub（推荐）**：<https://github.com/Tian-XiaRi/SodiumPet/releases/latest>
-  - 下载 `SodiumPet-0.1.6-win64.zip` → 解压 → 双击里面的 `SodiumPet.exe`
+  - 下载 `SodiumPet-0.2.2-win64.zip` → 解压 → 双击里面的 `SodiumPet.exe`
 - **Gitee 国内镜像**：<https://gitee.com/TianXiaRi/sodium-pet/releases>
-  - 下载 `SodiumPet-0.1.6-win64.7z.001` 和 `.002` **两个分卷**（单个附件限 100MB）→ 放在同一个文件夹 → 用 [7-Zip](https://www.7-zip.org/) 右键 `.001` → 解压 → 双击 `SodiumPet.exe`
+  - 下载 `SodiumPet-0.2.2-win64.7z.001` 和 `.002` **两个分卷**（单个附件限 100MB）→ 放在同一个文件夹 → 用 [7-Zip](https://www.7-zip.org/) 右键 `.001` → 解压 → 双击 `SodiumPet.exe`
 
 运行环境：Windows 10/11 x64。首次启动若弹出 SmartScreen「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」（未做代码签名，正常现象）。
 
@@ -167,7 +176,7 @@ MIT（第三方资源除外，详见 NOTICE）
 npm ci
 npm run build
 
-npm run dist:win     # Windows：release/SodiumPet-0.1.6-win64.zip
+npm run dist:win     # Windows：release/SodiumPet-0.2.2-win64.zip
 npm run dist:linux   # Linux：AppImage + deb（需在 Linux 上执行）
 npm run dist:mac     # macOS：dmg + zip（需在 macOS 上执行）
 

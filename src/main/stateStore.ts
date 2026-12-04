@@ -11,6 +11,7 @@ import {
   startJob,
   useItem,
   cancelJob,
+  statCap,
   type ActionResult,
   type PetConfig,
   type PetSave
@@ -31,6 +32,7 @@ export class StateStore {
   private readonly configFile: string
   private readonly llmFile: string
   private llm: LlmConfig
+  private llmLoaded = false
   private timer: NodeJS.Timeout | null = null
   private readonly listeners = new Set<(s: PetSave) => void>()
   private readonly configListeners = new Set<(c: PetConfig) => void>()
@@ -44,7 +46,8 @@ export class StateStore {
     this.llmFile = path.join(dataDir, 'llm.json')
     this.save = this.load()
     this.config = this.loadConfig()
-    this.llm = this.loadLlm()
+    // 不在构造期读：此时 app 还没 ready，safeStorage 不可用，会把加密的 API Key 解成空
+    this.llm = this.normalizeLlm({ ...DEFAULT_LLM })
   }
 
   private load(): PetSave {
@@ -69,8 +72,9 @@ export class StateStore {
 
     const elapsed = Math.min(Math.max((now - save.lastTick) / 1000, 0), OFFLINE_CAP_SECONDS)
     if (elapsed > 0) {
-      applyElapsed(save, elapsed, now)
-      console.log(`[state] 离线 ${Math.round(elapsed / 60)} 分钟已结算`)
+      // 离线掉落实测太快：按在线速率的一半结算（在线 tick 不受影响）
+      applyElapsed(save, elapsed * 0.5, now, false)
+      console.log(`[state] 离线 ${Math.round(elapsed / 60)} 分钟已结算（不计入累计在线）`)
     }
     save.lastTick = now
     return save
@@ -102,26 +106,25 @@ export class StateStore {
     return { ...cfg, personas: cards, activePersona: active }
   }
 
+  private ensureLlm(): void {
+    if (this.llmLoaded) return
+    this.llmLoaded = true
+    this.llm = this.loadLlm()
+  }
+
   getLlm(): LlmConfig {
+    this.ensureLlm()
     return { ...this.llm }
   }
 
   setLlm(patch: Partial<LlmConfig>): LlmConfig {
+    this.ensureLlm()
     this.llm = { ...this.llm, ...patch }
     try {
-      // API Key 用系统凭据加密（Windows DPAPI），不再明文写盘
+      // API Key 以明文写入本机存档（DPAPI 加密在部分环境/时机不可用，曾导致重启后钥匙被清空）
+      // 兼容老文件：读到 apiKeyEnc 时仍会尝试解密迁移成明文
       const out: Record<string, unknown> = { ...this.llm }
-      const key = String(out.apiKey ?? '')
-      if (key) {
-        try {
-          if (safeStorage.isEncryptionAvailable()) {
-            out.apiKeyEnc = safeStorage.encryptString(key).toString('base64')
-            out.apiKey = ''
-          }
-        } catch {
-          /* 加密不可用时保持明文，至少能继续用 */
-        }
-      }
+      delete out.apiKeyEnc
       fs.writeFileSync(this.llmFile, JSON.stringify(out, null, 2), 'utf8')
     } catch (err) {
       console.error('[llm] 保存失败', err)
@@ -131,6 +134,7 @@ export class StateStore {
 
   /** 给渲染层看的脱敏配置 */
   maskedLlm(): LlmConfig {
+    this.ensureLlm()
     const key = this.llm.apiKey
     return {
       ...this.llm,
@@ -342,12 +346,12 @@ export class StateStore {
     oxidation?: number
   }): void {
     const s = this.save.stats
-    if (e.mood) s.mood = Math.max(0, Math.min(100, s.mood + e.mood))
-    if (e.paraffin) s.paraffin = Math.max(0, Math.min(100, s.paraffin + e.paraffin))
-    if (e.bond) s.bond = Math.max(0, Math.min(100, s.bond + e.bond))
-    if (e.electron) s.electron = Math.max(0, Math.min(100, s.electron + e.electron))
-    if (e.satiety) s.satiety = Math.max(0, Math.min(100, s.satiety + e.satiety))
-    if (e.oxidation) s.oxidation = Math.max(0, Math.min(100, s.oxidation + e.oxidation))
+    if (e.mood) s.mood = Math.max(0, Math.min(statCap(this.save), s.mood + e.mood))
+    if (e.paraffin) s.paraffin = Math.max(0, Math.min(statCap(this.save), s.paraffin + e.paraffin))
+    if (e.bond) s.bond = Math.max(0, Math.min(statCap(this.save), s.bond + e.bond))
+    if (e.electron) s.electron = Math.max(0, Math.min(statCap(this.save), s.electron + e.electron))
+    if (e.satiety) s.satiety = Math.max(0, Math.min(statCap(this.save), s.satiety + e.satiety))
+    if (e.oxidation) s.oxidation = Math.max(0, Math.min(statCap(this.save), s.oxidation + e.oxidation))
     this.emit()
     this.saveNow()
   }

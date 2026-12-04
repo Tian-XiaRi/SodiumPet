@@ -83,6 +83,18 @@ export function getCatalogLevels(): CatalogLevels {
 }
 
 /** 用编辑过的数据整体替换内置目录（主进程与渲染进程各自调用一次） */
+/** 心情/电子类道具正向加成 ×1.5（与内置数据保持一致） */
+export function boostItemEffects(items: Item[]): void {
+  for (const it of items) {
+    const eff = it.effects as Record<string, number> | undefined
+    if (!eff) continue
+    for (const k of ['mood', 'electron']) {
+      const v = eff[k]
+      if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
+    }
+  }
+}
+
 export function applyCatalog(data: CatalogData | null | undefined): boolean {
   if (!data) return false
   let changed = false
@@ -93,6 +105,7 @@ export function applyCatalog(data: CatalogData | null | undefined): boolean {
   if (Array.isArray(data.items) && data.items.length > 0) {
     ITEMS.length = 0
     for (const it of data.items) ITEMS.push(it)
+    boostItemEffects(ITEMS)
     changed = true
   }
   if (Array.isArray(data.jobs) && data.jobs.length > 0) {

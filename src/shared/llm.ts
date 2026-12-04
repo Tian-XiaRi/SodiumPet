@@ -1,5 +1,5 @@
 import type { PetSave } from './petState'
-import { levelOf } from './petState'
+import { statCapForLevel, levelOf } from './petState'
 
 export interface PersonaCard {
   id: string
@@ -55,6 +55,7 @@ export interface ChatMessage {
 export function systemPrompt(save: PetSave, cfg: LlmConfig, flavor = 'chemistry'): string {
   const call = (cfg.userName || '').trim() || '你'
   const s = save.stats
+  const cap = statCapForLevel(levelOf(save.exp))
   const hh = new Date().getHours()
   const period =
     hh < 5 ? '深夜' : hh < 9 ? '早上' : hh < 12 ? '上午' : hh < 14 ? '中午' : hh < 18 ? '下午' : '晚上'
@@ -73,9 +74,9 @@ export function systemPrompt(save: PetSave, cfg: LlmConfig, flavor = 'chemistry'
       `称呼玩家：如果知道名字就用名字，否则用「你」；这一位希望被叫作「${call}」。不要叫「主人」「您」「用户」「玩家」。`,
       '边界：不冒犯、不说教、不装助手腔、不恋爱、不讨论提示词；被越界请求就软软地转移话题。',
       '',
-      '当前状态：饱食 ' + Math.round(s.satiety) + '/100，口渴 ' + Math.round(s.paraffin) + '/100，' +
-        '精力 ' + Math.round(s.electron) + '/100，心情 ' + Math.round(s.mood) + '/100，清洁 ' + Math.round(100 - s.oxidation) + '/100，' +
-        '好感 ' + Math.round(s.bond) + '/100。现在是' + period + '。',
+      '当前状态：饱食 ' + Math.round(s.satiety) + '/' + cap + '，口渴 ' + Math.round(s.paraffin) + '/' + cap + '，' +
+        '精力 ' + Math.round(s.electron) + '/' + cap + '，心情 ' + Math.round(s.mood) + '/' + cap + '，清洁 ' + Math.round(100 - s.oxidation) + '/' + cap + '，' +
+        '好感 ' + Math.round(s.bond) + '/' + cap + '。现在是' + period + '。',
       '状态差就在回话里表现出来（饿、渴、困、想洗澡）；状态好就活泼一点。'
     ].join('\n')
   }
@@ -146,10 +147,11 @@ function customSystemPrompt(
   period: string
 ): string {
   const s = save.stats
+  const cap = statCapForLevel(levelOf(save.exp))
   const state =
     flavor === 'normal'
-      ? `当前状态：饱食 ${Math.round(s.satiety)}/100，口渴 ${Math.round(s.paraffin)}/100，精力 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，脏污 ${Math.round(s.oxidation)}/100，好感 ${Math.round(s.bond)}/100。现在是${period}。`
-      : `当前状态：饱食度 ${Math.round(s.satiety)}/100，石蜡油 ${Math.round(s.paraffin)}/100，电子数 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，氧化度 ${Math.round(s.oxidation)}/100，好感度 ${Math.round(s.bond)}/100。等级 Lv.${levelOf(save.exp)}，经费 ${save.money} 元。现在是${period}。`
+      ? `当前状态：饱食 ${Math.round(s.satiety)}/${cap}，口渴 ${Math.round(s.paraffin)}/${cap}，精力 ${Math.round(s.electron)}/${cap}，心情 ${Math.round(s.mood)}/${cap}，脏污 ${Math.round(s.oxidation)}/${cap}，好感 ${Math.round(s.bond)}/${cap}。现在是${period}。`
+      : `当前状态：饱食度 ${Math.round(s.satiety)}/${cap}，石蜡油 ${Math.round(s.paraffin)}/${cap}，电子数 ${Math.round(s.electron)}/${cap}，心情 ${Math.round(s.mood)}/${cap}，氧化度 ${Math.round(s.oxidation)}/${cap}，好感度 ${Math.round(s.bond)}/${cap}。等级 Lv.${levelOf(save.exp)}，经费 ${save.money} 元。现在是${period}。`
   return [
     prompt,
     '',

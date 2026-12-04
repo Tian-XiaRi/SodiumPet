@@ -11,6 +11,7 @@ import {
   petHead,
   rest,
   startJob,
+  statCap,
   useItem,
   type ActionResult,
   type PetConfig,
@@ -169,7 +170,8 @@ export class PetEngine {
     const loaded = readJson<PetSave | null>(`${NS}.save.${this.profileId}`, null)
     this.save = loaded && loaded.version === 2 && loaded.stats ? loaded : this.newSave()
     const elapsed = Math.min(Math.max((now - (this.save.lastTick || now)) / 1000, 0), OFFLINE_CAP_SECONDS)
-    if (elapsed > 0) applyElapsed(this.save, elapsed, now)
+    // 与桌面端一致：离线按半速结算，且不计入累计在线
+    if (elapsed > 0) applyElapsed(this.save, elapsed * 0.5, now, false)
     this.save.lastTick = now
     this.lastJobsDone = this.save.jobsDone
     this.ensureLlmShape()
@@ -406,21 +408,23 @@ export class PetEngine {
     oxidation?: number
   }): void {
     const s = this.save.stats
-    if (e.mood) s.mood = Math.max(0, Math.min(100, s.mood + e.mood))
-    if (e.paraffin) s.paraffin = Math.max(0, Math.min(100, s.paraffin + e.paraffin))
-    if (e.bond) s.bond = Math.max(0, Math.min(100, s.bond + e.bond))
-    if (e.electron) s.electron = Math.max(0, Math.min(100, s.electron + e.electron))
-    if (e.satiety) s.satiety = Math.max(0, Math.min(100, s.satiety + e.satiety))
-    if (e.oxidation) s.oxidation = Math.max(0, Math.min(100, s.oxidation + e.oxidation))
+    const cap = statCap(this.save)
+    if (e.mood) s.mood = Math.max(0, Math.min(cap, s.mood + e.mood))
+    if (e.paraffin) s.paraffin = Math.max(0, Math.min(cap, s.paraffin + e.paraffin))
+    if (e.bond) s.bond = Math.max(0, Math.min(cap, s.bond + e.bond))
+    if (e.electron) s.electron = Math.max(0, Math.min(cap, s.electron + e.electron))
+    if (e.satiety) s.satiety = Math.max(0, Math.min(cap, s.satiety + e.satiety))
+    if (e.oxidation) s.oxidation = Math.max(0, Math.min(cap, s.oxidation + e.oxidation))
     this.emitState()
     this.saveNow()
   }
 
   private applyJobPenalty(p: { money?: number; mood?: number; oxidation?: number }): void {
+    const cap = statCap(this.save)
     if (p.money) this.save.money = Math.max(0, this.save.money + p.money)
-    if (p.mood) this.save.stats.mood = Math.max(0, Math.min(100, this.save.stats.mood + p.mood))
+    if (p.mood) this.save.stats.mood = Math.max(0, Math.min(cap, this.save.stats.mood + p.mood))
     if (p.oxidation) {
-      this.save.stats.oxidation = Math.max(0, Math.min(100, this.save.stats.oxidation + p.oxidation))
+      this.save.stats.oxidation = Math.max(0, Math.min(cap, this.save.stats.oxidation + p.oxidation))
     }
     this.emitState()
     this.saveNow()
@@ -711,7 +715,7 @@ export class PetEngine {
     const loaded = readJson<PetSave | null>(`${NS}.save.${id}`, null)
     this.save = loaded && loaded.version === 2 && loaded.stats ? loaded : this.newSave()
     const elapsed = Math.min(Math.max((now - (this.save.lastTick || now)) / 1000, 0), OFFLINE_CAP_SECONDS)
-    if (elapsed > 0) applyElapsed(this.save, elapsed, now)
+    if (elapsed > 0) applyElapsed(this.save, elapsed * 0.5, now, false)
     this.save.lastTick = now
     this.lastJobsDone = this.save.jobsDone
     this.kbCache = null

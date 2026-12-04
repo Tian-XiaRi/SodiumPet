@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CATEGORY_LABEL,
+  statCapForLevel,CATEGORY_LABEL,
   DESIGN_H,
   DESIGN_W,
   ITEMS,
@@ -182,6 +182,7 @@ export default function Panel(): React.ReactElement {
   const [newSkin, setNewSkin] = useState('xiaona')
   const [renamePid, setRenamePid] = useState('')
   const [sortBy, setSortBy] = useState<'default' | 'name' | 'price-asc' | 'price-desc'>('default')
+  const [effFilter, setEffFilter] = useState<'all' | 'satiety' | 'paraffin' | 'mood' | 'electron' | 'bond' | 'oxidation'>('all')
   const [setSec, setSetSec] = useState<'graphic' | 'interact' | 'text' | 'role' | 'save' | 'ai' | 'kb'>('graphic')
   const [setQuery, setSetQuery] = useState('')
   const [mods, setMods] = useState<string[]>([])
@@ -498,18 +499,19 @@ export default function Panel(): React.ReactElement {
               const raw = state.stats[key]
               // 普通文本叫「脏污度」，数值本身就是越高越脏，不再做反向显示
               const value = Math.round(raw)
+              const cap = statCapForLevel(level)
               const rate = tickRates(state.stats)[key] * 60
               return (
                 <div className="stat" key={key}>
                   <div className="stat-top">
                     <span className="stat-label">{FLAVOR_LABELS[flavor][key]}</span>
                     <span className="stat-value">
-                      {value}
+                      {value}/{cap}
                       <em className="rate">{rate >= 0 ? '+' : ''}{rate.toFixed(2)}/min</em>
                     </span>
                   </div>
                   <div className="bar">
-                    <i style={{ width: `${value}%`, background: meta.color }} />
+                    <i style={{ width: `${Math.min(100, (value / cap) * 100)}%`, background: meta.color }} />
                   </div>
                 </div>
               )
@@ -816,6 +818,26 @@ export default function Panel(): React.ReactElement {
                     {c === 'all' ? '全部' : catLabel(c)}
                   </button>
                 ))}
+                <div className="side-title">按效果筛选</div>
+                {(
+                  [
+                    ['all', '全部效果'],
+                    ['satiety', FLAVOR_LABELS[flavor].satiety],
+                    ['paraffin', FLAVOR_LABELS[flavor].paraffin],
+                    ['mood', FLAVOR_LABELS[flavor].mood],
+                    ['electron', FLAVOR_LABELS[flavor].electron],
+                    ['bond', FLAVOR_LABELS[flavor].bond],
+                    ['oxidation', flavor === 'normal' ? '降低脏污' : '降低氧化']
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    className={'side-item' + (effFilter === k ? ' on' : '')}
+                    onClick={() => setEffFilter(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
                 <div className="side-title">排序方式</div>
                 {([
                   ['default', '按默认'],
@@ -835,6 +857,12 @@ export default function Panel(): React.ReactElement {
               <div className="store-main">
                 <div className="shop-grid wide" key={cat + sortBy}>
                   {ITEMS.filter((i) => cat === 'all' || i.category === cat)
+                    .filter((i) => {
+                      if (effFilter === 'all') return true
+                      const v = i.effects?.[effFilter as keyof typeof i.effects]
+                      if (effFilter === 'oxidation') return typeof v === 'number' && v < 0
+                      return typeof v === 'number' && v > 0
+                    })
                     .slice()
                     .sort((a, b) => {
                       if (sortBy === 'name') return itemName(a).localeCompare(itemName(b), 'zh')
@@ -1898,7 +1926,9 @@ export default function Panel(): React.ReactElement {
                           保存 AI 设置
                         </button>
                         <p className="tips">
-                          {isAndroid ? '密钥保存在本机应用数据中。' : '密钥只存在本机 data/llm.json。'}没配置时她会用本地台词回你。
+                          {isAndroid
+                            ? '密钥保存在本机应用数据中，可用系统凭据加密。没配置时她会用本地台词回你。'
+                            : '密钥只存在本机的存档目录（data/profiles/<档案>/llm.json），可用系统凭据加密。没配置时她会用本地台词回你。'}
                         </p>
                       </>
                     )}
