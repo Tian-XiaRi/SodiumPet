@@ -24,6 +24,7 @@ import { api } from '../api'
 import { Icon } from '../ui/Icon'
 import { iconUrl } from '../ui/iconUrl'
 import { elementOf, MAX_LEVEL } from '../../../shared/elements'
+import { chemLevelBlocks } from '../../../shared/petState'
 import { ACHIEVEMENTS } from '../../../shared/achievements'
 import type { JobDef } from '../../../shared/petState'
 import {
@@ -406,8 +407,9 @@ export default function Panel(): React.ReactElement {
               <span className="panel-lv-normal">Lv.{level}</span>
             ) : (
               <span className="panel-lv-wrap">
-                {level > MAX_LEVEL && <span className="panel-lv-prefix">118 Uuo</span>}
-                <ElementBadge level={((level - 1) % MAX_LEVEL) + 1} />
+                {chemLevelBlocks(level).map((z, i) => (
+                  <ElementBadge key={i} level={z} />
+                ))}
               </span>
             )}
           </div>

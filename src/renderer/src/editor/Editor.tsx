@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { CATEGORY_LABEL, LEVEL_CAP_NORMAL, type Item, type JobDef } from '../../../shared/petState'
+import { CATEGORY_LABEL, LEVEL_CAP_NORMAL, LEVEL_CAP_CHEM, type Item, type JobDef } from '../../../shared/petState'
 import {
   CATEGORY_COLORS,
   ELEMENT_CATEGORY_LABEL,
@@ -825,7 +825,7 @@ export default function Editor(): React.ReactElement {
                   value={lvKind}
                   onChange={(e) => setLvKind(e.target.value as 'chemistry' | 'normal')}
                 >
-                  <option value="chemistry">化学（1~{MAX_LEVEL}）</option>
+                  <option value="chemistry">化学（1~{LEVEL_CAP_CHEM}）</option>
                   <option value="normal">普通（1~{LEVEL_CAP_NORMAL}）</option>
                 </select>
               </div>
@@ -835,7 +835,7 @@ export default function Editor(): React.ReactElement {
                   className="text-input"
                   type="number"
                   min={1}
-                  max={lvKind === 'chemistry' ? MAX_LEVEL : LEVEL_CAP_NORMAL}
+                  max={lvKind === 'chemistry' ? LEVEL_CAP_CHEM : LEVEL_CAP_NORMAL}
                   value={lvKey}
                   onChange={(e) => setLvKey(Number(e.target.value))}
                 />
@@ -843,7 +843,9 @@ export default function Editor(): React.ReactElement {
               <div className="field">
                 <span>提示</span>
                 <span className="muted">
-                  {lvKind === 'chemistry' ? elementName(lvKey) : 'Lv.' + lvKey}
+                  {lvKind === 'chemistry'
+                    ? (lvKey > MAX_LEVEL ? 'Og · ' : '') + elementName(((lvKey - 1) % MAX_LEVEL) + 1)
+                    : 'Lv.' + lvKey}
                 </span>
               </div>
               <div className="field">

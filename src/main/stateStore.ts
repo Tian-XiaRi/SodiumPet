@@ -282,9 +282,12 @@ export class StateStore {
     const now = Date.now()
     let result: ActionResult
     switch (name) {
-      case 'buy':
-        result = buy(this.save, String(payload), 1)
+      case 'buy': {
+        const id = String(payload)
+        result = buy(this.save, id, 1)
+        if (result.ok) this.save.counters[`buy:${id}`] = (this.save.counters[`buy:${id}`] ?? 0) + 1
         break
+      }
       case 'use': {
         const id = String(payload)
         result = useItem(this.save, id)

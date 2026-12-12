@@ -85,7 +85,7 @@ export function clamp(v: number, min = 0, max = 100): number {
  * 状态条上限随等级增长：每到一个门槛 +10，门槛间隔逐级拉大。
  * 5,15,30,50,75,105,140,180,225,275 级分别 +10，最高 200。
  */
-export const STAT_CAP_TIERS = [5, 15, 30, 50, 75, 105, 140, 180, 225, 275]
+export const STAT_CAP_TIERS = [5, 15, 30, 50, 75, 105, 140, 180, 225, 275, 320]
 
 export function statCapForLevel(level: number): number {
   return 100 + STAT_CAP_TIERS.filter((t) => level >= t).length * 10
@@ -417,8 +417,25 @@ export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), c
 
 /** 普通文本模式允许的等级上限（大于化学的 118，便于倍率计算） */
 export const LEVEL_CAP_NORMAL = 300
-/** 化学文本模式显示上限 */
-export const LEVEL_CAP_CHEM = 118
+/** 化学文本模式显示上限：118 个元素 × 3 轮 = 354 */
+export const LEVEL_CAP_CHEM = 354
+/** 一个「周期表」段的元素数（H~Og） */
+export const CHEM_BLOCK = 118
+/** 化学等级最多显示几段（3 段 → 最高 3 个 Og） */
+export const CHEM_BLOCKS_MAX = 3
+
+/**
+ * 化学等级对应的显示段：前 (n-1) 段固定为 118(Og)，最后一段是当前元素。
+ * Lv.1 → [H]；Lv.118 → [Og]；Lv.119 → [Og, H]；Lv.237 → [Og, Og, H]；Lv.354 → [Og, Og, Og]
+ */
+export function chemLevelBlocks(level: number): number[] {
+  const lv = Math.max(1, Math.min(LEVEL_CAP_CHEM, Math.floor(level)))
+  const blocks = Math.min(CHEM_BLOCKS_MAX, Math.floor((lv - 1) / CHEM_BLOCK) + 1)
+  const out: number[] = []
+  for (let i = 0; i < blocks - 1; i++) out.push(CHEM_BLOCK)
+  out.push(((lv - 1) % CHEM_BLOCK) + 1)
+  return out
+}
 
 /** 升到 level+1 需要的经验：随等级递增，避免前期飞快升级 */
 export function expForNext(level: number): number {
