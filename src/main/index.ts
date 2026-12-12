@@ -3214,10 +3214,20 @@ function registerIpc(): void {
 let dragTimer: NodeJS.Timeout | null = null
 let dragStartCursor: [number, number] = [0, 0]
 let dragStartWin: [number, number] = [0, 0]
+let dragStartSize: [number, number] = [0, 0]
+
+// Windows 高 DPI（如 150%）下，只改位置的 setPosition 在窗口贴着工作区底边时
+// 会被系统逐帧放大（每帧 +1px）。移动时把尺寸一起传进去就不会累积。
+function moveWindow(x: number, y: number, size: [number, number]): void {
+  const w = size[0] > 0 ? size[0] : Math.max(1, Math.round(DESIGN_W * store.getConfig().scale))
+  const h = size[1] > 0 ? size[1] : Math.max(1, Math.round(DESIGN_H * store.getConfig().scale))
+  mainWindow?.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h })
+}
 
 function startDrag(): void {
   if (!mainWindow) return
   dragStartWin = mainWindow.getPosition() as [number, number]
+  dragStartSize = mainWindow.getSize() as [number, number]
   const p = screen.getCursorScreenPoint()
   dragStartCursor = [p.x, p.y]
   if (dragTimer) clearInterval(dragTimer)
@@ -3235,7 +3245,7 @@ function startDrag(): void {
     let nx = x
     let ny = y
     if (store.getConfig().edgeSnap) {
-      const size = mainWindow.getSize()
+      const size = dragStartSize
       const area = screen.getDisplayMatching({ x, y, width: size[0], height: size[1] }).workArea
       const SNAP = 24
       if (Math.abs(x - area.x) <= SNAP) nx = area.x
@@ -3246,7 +3256,7 @@ function startDrag(): void {
     if (Math.abs(nx - lastX) < 2 && Math.abs(ny - lastY) < 2) return
     lastX = nx
     lastY = ny
-    mainWindow.setPosition(Math.round(nx), Math.round(ny))
+    moveWindow(nx, ny, dragStartSize)
   }, 33)
 }
 
@@ -3256,7 +3266,11 @@ function stopDrag(): void {
     dragTimer = null
   }
   // 边缘吸附：离屏幕边缘 24px 以内就贴上去（设置里可关）
-  if (!mainWindow || !store.getConfig().edgeSnap) return
+  // 只有真的拖动过才吸附。纯点击（摸摸头）时窗口本来就在边缘，反复吸附会因
+  // 高 DPI 取整让窗口每次变大一点，桌宠看起来向边缘反方向漂移。
+  const cur = mainWindow?.getPosition()
+  const movedBy = cur ? Math.abs(cur[0] - dragStartWin[0]) + Math.abs(cur[1] - dragStartWin[1]) : 0
+  if (!mainWindow || !store.getConfig().edgeSnap || movedBy < 2) return
   try {
     const b = mainWindow.getBounds()
     const area = screen.getDisplayMatching(b).workArea
@@ -3269,8 +3283,11 @@ function stopDrag(): void {
     if (Math.abs(b.y - area.y) <= SNAP) y = area.y
     const bottomGap = area.y + area.height - (b.y + b.height)
     if (bottomGap <= SNAP) y = area.y + area.height - b.height
-    if (x !== b.x || y !== b.y) {
-      mainWindow.setPosition(Math.round(x), Math.round(y))
+    // 按取整后的坐标比较：亚像素的差值再 setPosition 一次反而会被系统取整放大
+    const tx = Math.round(x)
+    const ty = Math.round(y)
+    if (tx !== Math.round(b.x) || ty !== Math.round(b.y)) {
+      moveWindow(tx, ty, dragStartSize)
     }
     // 位置可能被系统异步应用（多屏 DPI 下尤其明显），稍后再对齐一次浮动窗口
     const align = (): void => {
@@ -3279,14 +3296,9 @@ function stopDrag(): void {
       if (menuWindow?.isVisible()) positionMenu()
       mainWindow?.webContents.send('pet:config:update', store.getConfig())
     }
-    // 强制 toggle 一次尺寸，让渲染层一定触发 resize 重排（模型回正）
-    try {
-      const bb = mainWindow.getBounds()
-      mainWindow.setBounds({ ...bb, width: bb.width + 1 })
-      mainWindow.setBounds(bb)
-    } catch {
-      /* 忽略 */
-    }
+    // 这里不能靠「尺寸 +1 再还原」来触发重排：高 DPI 下 setBounds 每次取整都会累加误差，
+    // 窗口会一次点击变大一点，桌宠看起来在向屏幕边缘反方向漂移。
+    // 模型重排由下面广播 pet:config:update 后渲染层的 resize 完成即可。
     align()
     setTimeout(align, 50)
     setTimeout(align, 200)
