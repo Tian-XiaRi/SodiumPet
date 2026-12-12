@@ -2809,7 +2809,24 @@ function registerIpc(): void {
     if (elementInfoCache[key]) return { text: elementInfoCache[key], cached: true }
     const q = `${name}元素 ${symbol} 物理性质 化学性质 特征`
     const raw = await webSearchAll(q)
-    const text = raw ? cleanElementInfo(raw) : '（暂时没查到，网络可能不通）'
+    let text: string
+    if (!raw) {
+      text = '（暂时没查到，网络可能不通）'
+    } else {
+      const cfg = store.getLlm()
+      let summary = ''
+      if (cfg.enabled && cfg.apiKey) {
+        try {
+          summary = await chatService.completeRaw(
+            '你是资料整理助手。根据给定搜索摘要，只输出中文结论，去掉广告、行情、百科套话，不要客套或解释自己。',
+            `搜索摘要如下：\n${raw.slice(0, 1800)}\n\n请用 2~3 句话概括「${name}（${symbol}）」元素的主要物理/化学性质和常见用途，不超过 200 字。`
+          )
+        } catch {
+          summary = ''
+        }
+      }
+      text = summary.trim() ? summary.trim().slice(0, 420) : cleanElementInfo(raw)
+    }
     if (raw) {
       elementInfoCache[key] = text
       try {
