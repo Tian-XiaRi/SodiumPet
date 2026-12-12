@@ -1226,6 +1226,30 @@ async function webSearchAll(q: string): Promise<string> {
   return webSearchBing(q)
 }
 
+// 清洗联网搜索到的元素描述：去掉百科样板文/广告/「阅读更多」，按句子截断
+function cleanElementInfo(raw: string): string {
+  const junk = /(百度百科是一部|自由的网络百科全书|服务所有互联网用户|中文知识性百科|维基百科|广告|下载|客户端|官网|淘宝|京东|优惠|小说|游戏|视频|直播|阅读更多|展开|收起|查看更多|进入词条|编辑|播报)/
+  const text = raw
+    .replace(/&#?\\w+;/g, ' ')
+    .replace(/\\.\\.\\.|…+/g, '。')
+    .replace(/\\s+/g, ' ')
+    .trim()
+  const sentences = text
+    .split(/(?<=[。！？；.!?])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 6 && !junk.test(sentence))
+  const picked: string[] = []
+  let len = 0
+  for (const sentence of sentences) {
+    if (len + sentence.length > 300 && picked.length > 0) break
+    picked.push(sentence)
+    len += sentence.length
+  }
+  const out = picked.join('').trim()
+  if (!out) return '（没搜到干净的资料，稍后再试）'
+  return out.length > 300 ? out.slice(0, 300) + '…' : out
+}
+
 async function captureScreenDataUrl(): Promise<string> {
   try {
     const { screen } = await import('electron')
@@ -2741,9 +2765,7 @@ function registerIpc(): void {
     if (elementInfoCache[key]) return { text: elementInfoCache[key], cached: true }
     const q = `${name}元素 ${symbol} 物理性质 化学性质 特征`
     const raw = await webSearchAll(q)
-    const text = raw
-      ? raw.replace(/&#?\\w+;/g, ' ').replace(/\\s+/g, ' ').slice(0, 400)
-      : '（暂时没查到，网络可能不通）'
+    const text = raw ? cleanElementInfo(raw) : '（暂时没查到，网络可能不通）'
     if (raw) {
       elementInfoCache[key] = text
       try {

@@ -318,8 +318,9 @@ export class StateStore {
         result = { ok: false, message: '未知操作' }
     }
     if (result.ok) {
-      if (name === 'use') this.pushLog('使用了 ' + String(payload))
-      if (name === 'buy') this.pushLog('购买了 ' + String(payload))
+      const logItemName = (id: string): string => itemById(id)?.name ?? id
+      if (name === 'use') this.pushLog('使用了 ' + logItemName(String(payload)))
+      if (name === 'buy') this.pushLog('购买了 ' + logItemName(String(payload)))
       if (name === 'work') this.pushLog('开始了任务')
       if (name === 'pet') this.pushLog('被摸了摸头')
       if (name === 'sleep') this.pushLog(this.save.sleeping ? '睡着了' : '醒了')
