@@ -176,6 +176,8 @@ export default function Panel(): React.ReactElement {
   const [renamePid, setRenamePid] = useState('')
   const [sortBy, setSortBy] = useState<'default' | 'name' | 'price-asc' | 'price-desc'>('default')
   const [effFilter, setEffFilter] = useState<'all' | 'satiety' | 'paraffin' | 'mood' | 'electron' | 'bond' | 'oxidation'>('all')
+  const [favOnly, setFavOnly] = useState(false)
+  const [itemQuery, setItemQuery] = useState('')
   const [setSec, setSetSec] = useState<'graphic' | 'interact' | 'text' | 'role' | 'save' | 'ai' | 'kb'>('graphic')
   const [setQuery, setSetQuery] = useState('')
   const [mods, setMods] = useState<string[]>([])
@@ -404,7 +406,7 @@ export default function Panel(): React.ReactElement {
           <div className="panel-name">
             {state.name}{' '}
             {flavor === 'normal' ? (
-              <span className="panel-lv-normal">Lv.{level}</span>
+              <span className="panel-lv-normal">Lv.{Math.min(level, 300)}</span>
             ) : (
               <span className="panel-lv-wrap">
                 {chemLevelBlocks(level).map((z, i) => (
@@ -808,6 +810,21 @@ export default function Panel(): React.ReactElement {
                     {c === 'all' ? '全部' : catLabel(c)}
                   </button>
                 ))}
+                <div className="side-title">收藏</div>
+                <button
+                  className={'side-item' + (favOnly ? ' on' : '')}
+                  onClick={() => setFavOnly((v) => !v)}
+                >
+                  ★ 只看收藏{favs.length ? `（${favs.length}）` : ''}
+                </button>
+                <div className="side-title">搜索</div>
+                <input
+                  className="text-input"
+                  style={{ width: '100%', marginBottom: 8 }}
+                  placeholder="输入名字搜索…"
+                  value={itemQuery}
+                  onChange={(e) => setItemQuery(e.target.value)}
+                />
                 <div className="side-title">按效果筛选</div>
                 {(
                   [
@@ -847,6 +864,12 @@ export default function Panel(): React.ReactElement {
               <div className="store-main">
                 <div className="shop-grid wide">
                   {ITEMS.filter((i) => cat === 'all' || i.category === cat)
+                    .filter((i) => !favOnly || favs.includes(i.id))
+                    .filter((i) => {
+                      const q = itemQuery.trim().toLowerCase()
+                      if (!q) return true
+                      return (itemName(i).toLowerCase().includes(q) || i.name.toLowerCase().includes(q))
+                    })
                     .filter((i) => {
                       if (effFilter === 'all') return true
                       const v = i.effects?.[effFilter as keyof typeof i.effects]

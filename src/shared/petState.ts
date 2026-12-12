@@ -452,13 +452,13 @@ export function expUntil(level: number): number {
 export function levelOf(exp: number): number {
   let lv = 1
   let acc = 0
-  while (lv < 500) {
+  while (lv < LEVEL_CAP_CHEM) {
     const need = expForNext(lv)
     if (exp < acc + need) break
     acc += need
     lv += 1
   }
-  return lv
+  return Math.min(lv, LEVEL_CAP_CHEM)
 }
 
 /** 等级越高，任务收益倍率越高（每 5 级 +5%，封顶 2.0） */
@@ -468,6 +468,11 @@ export function rewardMultiplier(level: number): number {
 
 export function expProgress(exp: number): { level: number; cur: number; need: number } {
   const level = levelOf(exp)
+  // 满级后不再涨等级，进度条固定为满
+  if (level >= LEVEL_CAP_CHEM) {
+    const need = expForNext(LEVEL_CAP_CHEM)
+    return { level: LEVEL_CAP_CHEM, cur: need, need }
+  }
   let acc = 0
   for (let l = 1; l < level; l++) acc += expForNext(l)
   return { level, cur: exp - acc, need: expForNext(level) }
