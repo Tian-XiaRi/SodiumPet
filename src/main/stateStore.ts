@@ -70,6 +70,18 @@ export class StateStore {
       return createSave(now)
     }
 
+    // 旧存档统计修复：v0.2.9 之前的自动购买没有记录 buy: 计数，
+    // 导致「使用次数 > 购买次数」；这里一次性把购买次数补齐到使用次数
+    if (!save.countersFixed) {
+      for (const key of Object.keys(save.counters ?? {})) {
+        if (!key.startsWith('use:')) continue
+        const id = key.slice(4)
+        const buyKey = 'buy:' + id
+        const used = save.counters[key] ?? 0
+        if ((save.counters[buyKey] ?? 0) < used) save.counters[buyKey] = used
+      }
+      save.countersFixed = true
+    }
     const elapsed = Math.min(Math.max((now - save.lastTick) / 1000, 0), OFFLINE_CAP_SECONDS)
     if (elapsed > 0) {
       // 离线掉落实测太快：按在线速率的一半结算（在线 tick 不受影响）
@@ -363,6 +375,10 @@ export class StateStore {
   autoBuy(itemId: string): ActionResult {
     const r = buy(this.save, itemId, 1)
     if (r.ok) {
+      // 自动购买也算购买次数（之前漏记，导致「使用 > 购买」的统计错乱）
+      this.save.counters[`buy:${itemId}`] = (this.save.counters[`buy:${itemId}`] ?? 0) + 1
+      this.pushLog('自动购买了 ' + (itemById(itemId)?.name ?? itemId))
+      this.checkAchievements()
       this.emit()
       this.saveNow()
     }

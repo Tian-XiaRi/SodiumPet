@@ -42,6 +42,8 @@ export interface PetSave {
   jobsDone: number
   /** 使用/任务次数统计，key 形如 use:bread / job:wash */
   counters: Record<string, number>
+  /** 旧存档统计修复标记（一次性把购买次数补齐到使用次数） */
+  countersFixed?: boolean
   /** 累计在线时长（毫秒） */
   playtimeMs: number
   /** 主人生日 MM-DD（每月只能改一次） */

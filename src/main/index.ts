@@ -1495,11 +1495,33 @@ function scheduleEvents(): void {
         say(acc.bark, 7000)
       }
     }
-    // 自动购买：饿了自己买饭团
+    // 自动购买：饿了自己挑吃的，买完立刻吃；渴了买石蜡油
     const cfgNow = store.getConfig()
-    if (cfgNow.autoBuy && snapNow.stats.satiety < 25 && snapNow.money >= 12) {
-      const r = store.autoBuy('riceball')
-      if (r.ok) say('（自己翻出钱包）肚子好饿……我先买个饭团垫一下 (๑´ڡ`๑)', 6000)
+    if (cfgNow.autoBuy && !snapNow.job && !snapNow.sleeping) {
+      const wantsFood = snapNow.stats.satiety < 30
+      const wantsOil = snapNow.stats.paraffin < 25
+      if (wantsFood || wantsOil) {
+        const candidates = ITEMS.filter((it) => {
+          if (it.price > snapNow.money) return false
+          if (wantsFood && (it.effects.satiety ?? 0) > 0) return true
+          if (wantsOil && (it.effects.paraffin ?? 0) > 0) return true
+          return false
+        }).sort((a, b) => {
+          // 优先买刚好能补上、且库存里没有的，避免总买同一种
+          const invA = snapNow.inventory[a.id] ?? 0
+          const invB = snapNow.inventory[b.id] ?? 0
+          if ((invA > 0) !== (invB > 0)) return invA > 0 ? 1 : -1
+          return a.price - b.price
+        })
+        const pick = candidates.length ? candidates[Math.floor(Math.random() * Math.min(candidates.length, 4))] : null
+        if (pick) {
+          const bought = store.autoBuy(pick.id)
+          if (bought.ok) {
+            store.action('use', pick.id)
+            say('（自己翻出钱包）肚子有点空，买个' + pick.name + '吃~ (๑´ڡ`๑)', 6000)
+          }
+        }
+      }
     }
     // 作息：到点自动睡觉 / 起床
     const hhmm = new Date().toTimeString().slice(0, 5)
