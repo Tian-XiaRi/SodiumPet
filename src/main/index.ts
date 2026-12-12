@@ -1228,26 +1228,70 @@ async function webSearchAll(q: string): Promise<string> {
 
 // 清洗联网搜索到的元素描述：去掉百科样板文/广告/「阅读更多」，按句子截断
 function cleanElementInfo(raw: string): string {
-  const junk = /(百度百科是一部|自由的网络百科全书|服务所有互联网用户|中文知识性百科|维基百科|广告|下载|客户端|官网|淘宝|京东|优惠|小说|游戏|视频|直播|阅读更多|展开|收起|查看更多|进入词条|编辑|播报)/
+  // 去掉网页残留：HTML 标签、实体（含 &#0183; 这类）、引用角标、日期、来源后缀
+  const junk = /(百度百科|维基百科|内容开放|自由的网络百科全书|服务所有互联网用户|中文知识性百科|广告|下载|客户端|官网|淘宝|京东|优惠|小说|游戏|视频|直播|阅读更多|展开|收起|查看更多|进入词条|播报|周报|行情|股价|期货|涨|跌|价格|市值|公告|采购|招标)/
   const text = raw
-    .replace(/&#?\\w+;/g, ' ')
-    .replace(/\\.\\.\\.|…+/g, '。')
-    .replace(/\\s+/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#\d+;/g, ' ')
+    .replace(/&[a-zA-Z#0-9]{1,8};/g, ' ')
+    .replace(/\[[0-9]{1,3}\]/g, ' ')
+    .replace(/\([^)]{0,24}?(19|20)\d{2}[^)]{0,24}?\)/g, ' ')
+    .replace(/(19|20)\d{2}年\d{1,2}月\d{1,2}日/g, ' ')
+    .replace(/_?百度百科/g, ' ')
+    .replace(/[-—–]\s*知乎/g, ' ')
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/\.{2,}|…+/g, '。')
+    .replace(/[：:]\s*[；;]/g, '；')
+    .replace(/[；;]\s*[：:]/g, '；')
+    .replace(/。{2,}/g, '。')
+    .replace(/\s+/g, ' ')
     .trim()
   const sentences = text
     .split(/(?<=[。！？；.!?])/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length >= 6 && !junk.test(sentence))
+    .map((s) => s.trim())
+    .map((s) => {
+      // 「钠（金属元素）：钠（Sodium…）」这类来源前缀去掉
+      const colon = s.indexOf('：')
+      let out = colon > 0 && colon <= 24 ? s.slice(colon + 1).trim() : s
+      // 去掉「1、」「2.」这类列表序号
+      out = out.replace(/^\d+[、.．]\s*/, '')
+      return out
+    })
+    // 丢掉来源被截断的半句（不以句末标点结尾的）
+    .filter((s) => s.length >= 8 && /[。！？；.!?]$/.test(s) && !junk.test(s))
+  // 按「像不像元素介绍」打分，挑最相关的几句，再按原顺序拼回去
+  const looksLikeInfo = (s: string): number => {
+    let score = 0
+    if (/元素符号|是一种|原子序数|相对原子质量|熔点|沸点|密度|硬度|单质|金属/.test(s)) score += 3
+    if (/化学性质|物理性质|用途|应用|反应|化合物/.test(s)) score += 2
+    if (/摄入|危害|安全|有毒/.test(s)) score += 1
+    return score
+  }
+  const ranked = sentences
+    .map((s, i) => ({ s, i, score: looksLikeInfo(s) }))
+    .filter((x) => x.score > 0 && !/[将以和与的及或]$/.test(x.s.replace(/[。！？；.!?]$/, '')))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, 4)
+    .sort((a, b) => a.i - b.i)
+  const seen = new Set<string>()
   const picked: string[] = []
   let len = 0
-  for (const sentence of sentences) {
-    if (len + sentence.length > 300 && picked.length > 0) break
-    picked.push(sentence)
-    len += sentence.length
+  for (const x of ranked) {
+    const key = x.s.slice(0, 24)
+    if (seen.has(key)) continue
+    if (len + x.s.length > 420 && picked.length >= 2) break
+    seen.add(key)
+    picked.push(x.s)
+    len += x.s.length
   }
-  const out = picked.join('').trim()
+  let out = picked.join('').trim()
   if (!out) return '（没搜到干净的资料，稍后再试）'
-  return out.length > 300 ? out.slice(0, 300) + '…' : out
+  if (out.length > 420) {
+    const cut = out.slice(0, 420)
+    const last = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('！'), cut.lastIndexOf('？'))
+    out = last > 80 ? cut.slice(0, last + 1) : cut + '…'
+  }
+  return out
 }
 
 async function captureScreenDataUrl(): Promise<string> {
