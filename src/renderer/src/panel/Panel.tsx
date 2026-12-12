@@ -406,7 +406,7 @@ export default function Panel(): React.ReactElement {
           <div className="panel-name">
             {state.name}{' '}
             {flavor === 'normal' ? (
-              <span className="panel-lv-normal">Lv.{Math.min(level, 300)}</span>
+              <span className="panel-lv-normal">Lv.{level}</span>
             ) : (
               <span className="panel-lv-wrap">
                 {chemLevelBlocks(level).map((z, i) => (

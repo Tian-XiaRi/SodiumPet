@@ -415,8 +415,8 @@ export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), c
   }
 }
 
-/** 普通文本模式允许的等级上限（大于化学的 118，便于倍率计算） */
-export const LEVEL_CAP_NORMAL = 300
+/** 普通文本模式允许的等级上限（与化学模式统一为 354） */
+export const LEVEL_CAP_NORMAL = 354
 /** 化学文本模式显示上限：118 个元素 × 3 轮 = 354 */
 export const LEVEL_CAP_CHEM = 354
 /** 一个「周期表」段的元素数（H~Og） */
