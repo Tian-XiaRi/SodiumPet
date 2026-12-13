@@ -1,4 +1,4 @@
-import { NORMAL_ITEM_NAMES } from '../shared/flavor'
+import { FLAVOR_LABELS, NORMAL_ITEM_NAMES } from '../shared/flavor'
 import {
   app,
   BrowserWindow,
@@ -1065,6 +1065,8 @@ function createBubbleWindow(): void {
   })
 }
 
+let lastAutoBuyAt = 0
+
 function positionBubble(): void {
   if (!mainWindow || !bubbleWindow) return
   const b = mainWindow.getBounds()
@@ -1495,30 +1497,51 @@ function scheduleEvents(): void {
         say(acc.bark, 7000)
       }
     }
-    // 自动购买：饿了自己挑吃的，买完立刻吃；渴了买石蜡油
+    // 自动购买：按最紧急的状态需求挑东西，买完立刻用（好感度不作为购买触发条件）
     const cfgNow = store.getConfig()
-    if (cfgNow.autoBuy && !snapNow.job && !snapNow.sleeping) {
-      const wantsFood = snapNow.stats.satiety < 30
-      const wantsOil = snapNow.stats.paraffin < 25
-      if (wantsFood || wantsOil) {
+    if (
+      cfgNow.autoBuy &&
+      !snapNow.job &&
+      !snapNow.sleeping &&
+      Date.now() - lastAutoBuyAt > 90_000
+    ) {
+      const st = snapNow.stats
+      const flavorNow = currentFlavor()
+      const needs: Array<{ key: 'satiety' | 'paraffin' | 'electron' | 'mood' | 'oxidation'; urgent: number }> = [
+        { key: 'satiety', urgent: st.satiety < 30 ? 30 - st.satiety : 0 },
+        { key: 'paraffin', urgent: st.paraffin < 25 ? 25 - st.paraffin : 0 },
+        { key: 'electron', urgent: st.electron < 25 ? 25 - st.electron : 0 },
+        { key: 'mood', urgent: st.mood < 30 ? 30 - st.mood : 0 },
+        { key: 'oxidation', urgent: st.oxidation > 70 ? st.oxidation - 70 : 0 }
+      ]
+      const need = needs.filter((n) => n.urgent > 0).sort((a, b) => b.urgent - a.urgent)[0]
+      if (need) {
+        const boost = need.key === 'oxidation' ? -1 : 1
         const candidates = ITEMS.filter((it) => {
           if (it.price > snapNow.money) return false
-          if (wantsFood && (it.effects.satiety ?? 0) > 0) return true
-          if (wantsOil && (it.effects.paraffin ?? 0) > 0) return true
-          return false
+          const v = (it.effects as Record<string, number>)[need.key] ?? 0
+          if (boost === 1 ? v <= 0 : v >= 0) return false
+          // 别买会明显加重当前最紧急状态的东西
+          const ox = (it.effects as Record<string, number>).oxidation ?? 0
+          if (ox > 12) return false
+          return true
         }).sort((a, b) => {
-          // 优先买刚好能补上、且库存里没有的，避免总买同一种
           const invA = snapNow.inventory[a.id] ?? 0
           const invB = snapNow.inventory[b.id] ?? 0
           if ((invA > 0) !== (invB > 0)) return invA > 0 ? 1 : -1
           return a.price - b.price
         })
-        const pick = candidates.length ? candidates[Math.floor(Math.random() * Math.min(candidates.length, 4))] : null
+        const pick = candidates.length
+          ? candidates[Math.floor(Math.random() * Math.min(candidates.length, 4))]
+          : null
         if (pick) {
           const bought = store.autoBuy(pick.id)
           if (bought.ok) {
             store.action('use', pick.id)
-            say('（自己翻出钱包）肚子有点空，买个' + pick.name + '吃~ (๑´ڡ`๑)', 6000)
+            lastAutoBuyAt = Date.now()
+            const itemName = flavorNow === 'normal' ? (pick.nameNormal ?? pick.name) : pick.name
+            const label = FLAVOR_LABELS[flavorNow as 'chemistry' | 'normal'][need.key]
+            say('（自己翻出钱包）有点' + label + '的问题，买个' + itemName + '~ (๑´ڡ`๑)', 6000)
           }
         }
       }
