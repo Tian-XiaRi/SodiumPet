@@ -225,6 +225,45 @@ function profileRoot(): string {
   return path.join(HOME, 'data', 'profiles', profileId)
 }
 
+/**
+ * 立即清理 save/ 下不再对应任何档案的 json。
+ * （档案改名 / 删除后，旧文件不该继续留在镜像目录里）
+ */
+function pruneSaveMirror(): void {
+  try {
+    const saveDir = path.join(HOME, 'save')
+    const profDir = path.join(HOME, 'data', 'profiles')
+    if (!fs.existsSync(profDir)) return
+    fs.mkdirSync(saveDir, { recursive: true })
+    const expected = new Set<string>()
+    for (const id of fs.readdirSync(profDir)) {
+      expected.add(id + '.json')
+      try {
+        const meta = JSON.parse(
+          fs.readFileSync(path.join(profDir, id, 'profile.json'), 'utf8')
+        ) as { name?: string }
+        if (meta.name) {
+          const name = String(meta.name).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)
+          if (name) expected.add(name + '.json')
+        }
+      } catch {
+        /* 用 id */
+      }
+    }
+    for (const f of fs.readdirSync(saveDir)) {
+      if (!f.toLowerCase().endsWith('.json')) continue
+      if (expected.has(f)) continue
+      try {
+        fs.rmSync(path.join(saveDir, f), { force: true })
+      } catch {
+        /* 忽略单个失败 */
+      }
+    }
+  } catch (err) {
+    console.warn('[save] 镜像清理失败', err)
+  }
+}
+
 function readProfileFromConfig(): string {
   try {
     const raw = fs.readFileSync(path.join(HOME, 'data', 'config.json'), 'utf8')
@@ -2974,17 +3013,20 @@ function registerIpc(): void {
     const skin = sanitizeId(String(skinId)) || 'xiaona'
     fs.mkdirSync(path.join(HOME, 'data', 'profiles', id), { recursive: true })
     writeProfileMeta(id, { name: String(name).trim() || id, skinId: skin, flavor: skinFlavorOf(skin) })
+    setTimeout(pruneSaveMirror, 200)
     return listProfiles()
   })
   guardedHandle(ipcMain, 'pet:profiles:rename', (_e, id: string, name: string) => {
     const pid = sanitizeId(String(id))
     writeProfileMeta(pid, { name: String(name).trim() || pid })
     if (pid === profileId) store.renamePet(String(name))
+    setTimeout(pruneSaveMirror, 200)
     return listProfiles()
   })
   guardedHandle(ipcMain, 'pet:profiles:del', (_e, id: string) => {
     const pid = sanitizeId(String(id))
     if (pid === profileId) return listProfiles()
+    setTimeout(pruneSaveMirror, 200)
     const target = path.join(HOME, 'data', 'profiles', pid)
     if (target.startsWith(path.join(HOME, 'data', 'profiles'))) {
       fs.rmSync(target, { recursive: true, force: true })
