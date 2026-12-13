@@ -491,7 +491,9 @@ export default function Editor(): React.ReactElement {
                 className={'row editor-row' + (selId === x.id ? ' on' : '')}
                 onClick={() => pick(x.id)}
               >
-                <span className="editor-row-icon">{(x as { icon?: string }).icon ?? '·'}</span>
+                <span className="editor-row-icon">
+                  <Icon value={(x as { icon?: string }).icon || '·'} />
+                </span>
                 <span className="editor-row-name">{(x as { name: string }).name}</span>
                 <span className="editor-row-id">{x.id}</span>
               </button>

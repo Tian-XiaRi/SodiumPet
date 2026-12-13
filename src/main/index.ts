@@ -2098,7 +2098,9 @@ function bindStoreBroadcast(): void {
   const mirrorAllProfiles = (): void => {
     try {
       const dir = path.join(HOME, 'data', 'profiles')
-      fs.mkdirSync(path.join(HOME, 'save'), { recursive: true })
+      const saveDir = path.join(HOME, 'save')
+      fs.mkdirSync(saveDir, { recursive: true })
+      const expected = new Set<string>()
       for (const id of fs.readdirSync(dir)) {
         const base = path.join(dir, id)
         const saveFile = path.join(base, 'save.json')
@@ -2111,13 +2113,25 @@ function bindStoreBroadcast(): void {
           /* 用 id */
         }
         try {
-          fs.copyFileSync(saveFile, path.join(HOME, 'save', name + '.json'))
+          fs.copyFileSync(saveFile, path.join(saveDir, name + '.json'))
+          expected.add(name + '.json')
+          expected.add(id + '.json')
         } catch {
           /* 忽略单个失败 */
         }
         try {
           const dest = backupDirFor(name)
           copyProfileAssets(base, dest)
+        } catch {
+          /* 忽略单个失败 */
+        }
+      }
+      // 档案改名/删除后，旧 json 不再对应任何档案，直接清理
+      for (const f of fs.readdirSync(saveDir)) {
+        if (!f.toLowerCase().endsWith('.json')) continue
+        if (expected.has(f)) continue
+        try {
+          fs.rmSync(path.join(saveDir, f), { force: true })
         } catch {
           /* 忽略单个失败 */
         }
@@ -2777,7 +2791,11 @@ function registerIpc(): void {
     }
   })
   guardedHandle(ipcMain, 'pet:config:get', () => store.getConfig())
-  guardedHandle(ipcMain, 'pet:config:set', (_e, patch: Partial<PetConfig>) => store.setConfig(patch))
+  guardedHandle(ipcMain, 'pet:config:set', (_e, patch: Partial<PetConfig>) => {
+    const next = store.setConfig(patch)
+    if (patch && typeof patch === 'object' && 'tabIcons' in patch) pruneIcons()
+    return next
+  })
 
   guardedHandle(ipcMain, 'pet:photos:list', () => media.photos)
   guardedHandle(ipcMain, 'pet:photos:import', async () => {
@@ -2904,12 +2922,38 @@ function registerIpc(): void {
     }
   })
 
+  // 清理 data/icons 下不再被引用的自定义图标（替换图标后旧文件不会越积越多）
+  const pruneIcons = (): void => {
+    try {
+      const iconDir = path.join(HOME, 'data', 'icons')
+      if (!fs.existsSync(iconDir)) return
+      const used = JSON.stringify(snapshotCatalog()) + JSON.stringify(store.getConfig().tabIcons ?? {})
+      const usedNames = new Set<string>()
+      for (const m of used.matchAll(/img:icons\/([^"\\]+)/g)) usedNames.add(m[1])
+      const now = Date.now()
+      for (const f of fs.readdirSync(iconDir)) {
+        if (usedNames.has(f)) continue
+        const abs = path.join(iconDir, f)
+        try {
+          // 刚导入还没保存的图标先别动
+          if (now - fs.statSync(abs).mtimeMs < 3600_000) continue
+          fs.rmSync(abs, { force: true })
+        } catch {
+          /* 忽略单个失败 */
+        }
+      }
+    } catch (err) {
+      console.warn('[icon] 清理失败', err)
+    }
+  }
+
   guardedHandle(ipcMain, 'pet:catalog:get', () => snapshotCatalog())
   guardedHandle(ipcMain, 'pet:catalog:save', (_e, data: unknown) => {
     try {
       const catalogPath = path.join(HOME, 'data', 'catalog.json')
       fs.writeFileSync(catalogPath, JSON.stringify(data, null, 2), 'utf8')
       applyCatalog(data as never)
+      pruneIcons()
       for (const w of BrowserWindow.getAllWindows()) {
         if (!w.isDestroyed()) w.webContents.send('pet:catalog:changed')
       }
