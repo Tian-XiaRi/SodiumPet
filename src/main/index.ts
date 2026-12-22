@@ -647,17 +647,24 @@ function createWindow(): void {
     mainWindow?.webContents.setZoomFactor(1)
     mainWindow?.show()
     mainWindow?.setAlwaysOnTop(true, 'screen-saver')
+    raiseOverlays()
+  })
+
+  mainWindow.on('focus', () => {
+    raiseOverlays()
   })
 
   mainWindow.on('show', () => {
     mainWindow?.setAlwaysOnTop(true, 'screen-saver')
     mainWindow?.moveTop()
+    raiseOverlays()
   })
 
   // 有些全屏程序会抢置顶，定期重新申明一次（很轻，不影响性能）
   setInterval(() => {
     if (!mainWindow?.isVisible()) return
     mainWindow.setAlwaysOnTop(true, 'screen-saver')
+    raiseOverlays()
   }, 15000)
 
   if (process.env.PET_CAPTURE_PET) {
@@ -1031,6 +1038,7 @@ function applyConfig(cfg: PetConfig): void {
     console.warn('[autostart] 设置失败', err)
   }
   mainWindow.setAlwaysOnTop(cfg.topmost, 'screen-saver')
+  raiseOverlays()
   mainWindow.setIgnoreMouseEvents(
     cfg.clickThrough,
     process.platform === 'linux' ? undefined : { forward: true }
@@ -1116,6 +1124,21 @@ function positionBubble(): void {
     width: 440,
     height: h
   })
+}
+
+/**
+ * 桌宠窗口重新申明置顶 / moveTop 之后，把底栏、菜单、气泡、歌词再抬回最上层。
+ * 否则同层级的桌宠会盖到底栏和对话框上面。
+ */
+function raiseOverlays(): void {
+  try {
+    if (chatBar && !chatBar.isDestroyed() && chatBar.isVisible()) chatBar.moveTop()
+    if (menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible()) menuWindow.moveTop()
+    if (lyricWindow && !lyricWindow.isDestroyed() && lyricWindow.isVisible()) lyricWindow.moveTop()
+    if (bubbleWindow && !bubbleWindow.isDestroyed() && bubbleWindow.isVisible()) bubbleWindow.moveTop()
+  } catch {
+    /* 忽略窗口销毁竞态 */
+  }
 }
 
 let petHidden = false
@@ -2336,10 +2359,15 @@ function toggleMenu(): void {
 function showMenu(): void {
   createMenuWindow()
   positionMenu()
-  menuWindow?.show()
-  menuWindow?.focus()
+  createChatBar()
   positionChatBar()
   chatBar?.showInactive()
+  menuWindow?.show()
+  menuWindow?.focus()
+  // 顺序：桌宠 < 底栏 < 菜单 < 气泡
+  chatBar?.moveTop()
+  menuWindow?.moveTop()
+  if (bubbleWindow?.isVisible()) bubbleWindow.moveTop()
 }
 
 function hideMenu(): void {
@@ -2370,8 +2398,8 @@ function createChatBar(): void {
     }
   })
   hardenWindow(chatBar)
-  // 输入栏放在低一档：气泡和桌宠都是 screen-saver 层级，必须盖在输入栏上面
-  chatBar.setAlwaysOnTop(true, 'floating')
+  // 与桌宠同属 screen-saver 层级：靠 moveTop 保证底栏/menu/气泡始终盖在桌宠上方
+  chatBar.setAlwaysOnTop(true, 'screen-saver')
   chatBar.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'chat' }
   })
@@ -2379,7 +2407,7 @@ function createChatBar(): void {
     if (menuWindow?.isVisible()) chatBar?.showInactive()
   })
   chatBar.on('show', () => {
-    if (bubbleWindow?.isVisible()) bubbleWindow.moveTop()
+    raiseOverlays()
   })
   chatBar.on('blur', () => {
     setTimeout(() => {
@@ -3465,6 +3493,8 @@ function startDrag(): void {
 }
 
 function stopDrag(): void {
+  setTimeout(raiseOverlays, 60)
+  setTimeout(raiseOverlays, 250)
   if (dragTimer) {
     clearInterval(dragTimer)
     dragTimer = null

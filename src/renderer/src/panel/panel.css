@@ -1437,3 +1437,47 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* 商店：左侧分类与右侧商品各自独立滚动 */
+.store-layout {
+  height: calc(100vh - 208px);
+  min-height: 240px;
+  align-items: stretch;
+}
+
+.store-layout > .side {
+  position: static;
+  overflow-y: auto;
+  max-height: 100%;
+  padding-right: 4px;
+}
+
+.store-layout > .store-main {
+  overflow-y: auto;
+  max-height: 100%;
+  padding-right: 4px;
+}
+
+.store-layout > .side::-webkit-scrollbar,
+.store-layout > .store-main::-webkit-scrollbar {
+  width: 6px;
+}
+
+.store-layout > .side::-webkit-scrollbar-thumb,
+.store-layout > .store-main::-webkit-scrollbar-thumb {
+  background: #2a3446;
+  border-radius: 3px;
+}
+
+.mode-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: #2b3a2f;
+  color: #8fe3a6;
+}
+[data-theme='day'] .mode-tag {
+  background: #e3f3e8;
+  color: #1f7a3d;
+}

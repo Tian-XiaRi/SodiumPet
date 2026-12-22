@@ -432,7 +432,10 @@ export default function Panel(): React.ReactElement {
         {tab === 'panel' && (
           <>
             <div className="top-row">
-              <span className="top-label">状态</span>
+              <span className="top-label">
+                状态
+                {cfg?.lightMode === true && <span className="mode-tag">轻量化</span>}
+              </span>
               <span className="money money-inline">{state.money}￥</span>
               <button className="mini" onClick={() => api()?.openDetail()}>
                 详细
@@ -453,7 +456,7 @@ export default function Panel(): React.ReactElement {
               // 普通文本叫「脏污度」，数值本身就是越高越脏，不再做反向显示
               const value = Math.round(raw)
               const cap = statCapForLevel(level)
-              const rate = tickRates(state.stats)[key] * 60
+              const rate = tickRates(state.stats, state.job, cfg?.lightMode === true)[key] * 60
               return (
                 <div className="stat" key={key}>
                   <div className="stat-top">
@@ -1288,6 +1291,17 @@ export default function Panel(): React.ReactElement {
                         onChange={(e) => void patchConfig({ eventsEnabled: e.target.checked })}
                       />
                     </div>
+                    <div className="toggle-row">
+                      <span>轻量化模式（状态不掉落）</span>
+                      <input
+                        type="checkbox"
+                        checked={cfg.lightMode === true}
+                        onChange={(e) => void patchConfig({ lightMode: e.target.checked })}
+                      />
+                    </div>
+                    <p className="tips">
+                      轻量化模式下六项状态不会掉落、保持满值（氧化/脏污清零）；活动与使用物品不再影响状态，只结算经验与金钱；每分钟变化显示为 0。
+                    </p>
                     <div className="toggle-row">
                       <span>饿了自动买东西</span>
                       <input

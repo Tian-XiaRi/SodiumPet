@@ -10,6 +10,7 @@ import {
   rest,
   startJob,
   useItem,
+  fillStatsForLightMode,
   cancelJob,
   statCap,
   type ActionResult,
@@ -44,8 +45,9 @@ export class StateStore {
     this.file = path.join(dataDir, 'save.json')
     this.configFile = path.join(dataDir, 'config.json')
     this.llmFile = path.join(dataDir, 'llm.json')
-    this.save = this.load()
+    // 先读配置：load() 里离线结算需要知道是否处于轻量化模式
     this.config = this.loadConfig()
+    this.save = this.load()
     // 不在构造期读：此时 app 还没 ready，safeStorage 不可用，会把加密的 API Key 解成空
     this.llm = this.normalizeLlm({ ...DEFAULT_LLM })
   }
@@ -82,12 +84,15 @@ export class StateStore {
       }
       save.countersFixed = true
     }
+    const light = this.config?.lightMode === true
+    if (light) fillStatsForLightMode(save)
     const elapsed = Math.min(Math.max((now - save.lastTick) / 1000, 0), OFFLINE_CAP_SECONDS)
     if (elapsed > 0) {
       // 离线掉落实测太快：按在线速率的一半结算（在线 tick 不受影响）
-      applyElapsed(save, elapsed * 0.5, now, false)
+      applyElapsed(save, elapsed * 0.5, now, false, { lightMode: light })
       console.log(`[state] 离线 ${Math.round(elapsed / 60)} 分钟已结算（不计入累计在线）`)
     }
+    if (light) fillStatsForLightMode(save)
     save.lastTick = now
     return save
   }
@@ -173,7 +178,7 @@ export class StateStore {
     const now = Date.now()
     const dt = Math.min(Math.max((now - this.save.lastTick) / 1000, 0), 5)
     if (dt <= 0) return
-    applyElapsed(this.save, dt, now)
+    applyElapsed(this.save, dt, now, true, { lightMode: this.config.lightMode === true })
     this.save.lastTick = now
     this.checkAchievements()
     this.emit()
@@ -189,7 +194,15 @@ export class StateStore {
   }
 
   setConfig(patch: Partial<PetConfig>): PetConfig {
+    const wasLight = this.config.lightMode === true
     this.config = { ...this.config, ...patch }
+    // 开启轻量化模式：六项状态立刻回满（氧化/脏污清零）
+    if (this.config.lightMode === true && !wasLight) {
+      fillStatsForLightMode(this.save)
+      this.save.lastTick = Date.now()
+      this.emit()
+      this.saveNow()
+    }
     try {
       fs.writeFileSync(this.configFile, JSON.stringify(this.config, null, 2), 'utf8')
     } catch (err) {
@@ -302,7 +315,7 @@ export class StateStore {
       }
       case 'use': {
         const id = String(payload)
-        result = useItem(this.save, id)
+        result = useItem(this.save, id, { lightMode: this.config.lightMode === true })
         if (result.ok) this.save.counters[`use:${id}`] = (this.save.counters[`use:${id}`] ?? 0) + 1
         break
       }
@@ -345,9 +358,11 @@ export class StateStore {
 
   applyJobPenalty(p: { money?: number; mood?: number; oxidation?: number }): void {
     if (p.money) this.save.money = Math.max(0, this.save.money + p.money)
-    if (p.mood) this.save.stats.mood = Math.max(0, Math.min(100, this.save.stats.mood + p.mood))
-    if (p.oxidation) {
-      this.save.stats.oxidation = Math.max(0, Math.min(100, this.save.stats.oxidation + p.oxidation))
+    if (this.config.lightMode !== true) {
+      if (p.mood) this.save.stats.mood = Math.max(0, Math.min(100, this.save.stats.mood + p.mood))
+      if (p.oxidation) {
+        this.save.stats.oxidation = Math.max(0, Math.min(100, this.save.stats.oxidation + p.oxidation))
+      }
     }
     this.emit()
     this.saveNow()
@@ -362,12 +377,15 @@ export class StateStore {
     oxidation?: number
   }): void {
     const s = this.save.stats
-    if (e.mood) s.mood = Math.max(0, Math.min(statCap(this.save), s.mood + e.mood))
-    if (e.paraffin) s.paraffin = Math.max(0, Math.min(statCap(this.save), s.paraffin + e.paraffin))
-    if (e.bond) s.bond = Math.max(0, Math.min(statCap(this.save), s.bond + e.bond))
-    if (e.electron) s.electron = Math.max(0, Math.min(statCap(this.save), s.electron + e.electron))
-    if (e.satiety) s.satiety = Math.max(0, Math.min(statCap(this.save), s.satiety + e.satiety))
-    if (e.oxidation) s.oxidation = Math.max(0, Math.min(statCap(this.save), s.oxidation + e.oxidation))
+    // 轻量化模式下对话/事件也不改动六项状态
+    if (this.config.lightMode !== true) {
+      if (e.mood) s.mood = Math.max(0, Math.min(statCap(this.save), s.mood + e.mood))
+      if (e.paraffin) s.paraffin = Math.max(0, Math.min(statCap(this.save), s.paraffin + e.paraffin))
+      if (e.bond) s.bond = Math.max(0, Math.min(statCap(this.save), s.bond + e.bond))
+      if (e.electron) s.electron = Math.max(0, Math.min(statCap(this.save), s.electron + e.electron))
+      if (e.satiety) s.satiety = Math.max(0, Math.min(statCap(this.save), s.satiety + e.satiety))
+      if (e.oxidation) s.oxidation = Math.max(0, Math.min(statCap(this.save), s.oxidation + e.oxidation))
+    }
     this.emit()
     this.saveNow()
   }

@@ -23,6 +23,8 @@ export interface Job {
   satiety: number
   exp: number
   mult?: number
+  /** 已按整分钟结算过的步数（活动效果均分到每一步） */
+  paidSteps?: number
 }
 
 export interface PetSave {
@@ -342,6 +344,8 @@ export interface PetConfig {
   autoHideFullscreen: boolean
   /** 对话时允许联网搜索 */
   webSearch: boolean
+  /** 轻量化模式：状态不掉落、保持满值，活动/物品不影响六项状态 */
+  lightMode: boolean
   panelPos?: { x: number; y: number }
 }
 
@@ -372,48 +376,104 @@ export const DEFAULT_CONFIG: PetConfig = {
   topmost: true,
   clickThrough: false,
   webSearch: true,
+  lightMode: false,
   autoStart: false,
   edgeSnap: true,
   autoHideFullscreen: true
 }
 
-export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), countPlaytime = true): void {
+/** 活动效果的结算步长：每分钟结算一份，n 份即活动总时长 */
+export const JOB_STEP_MS = 60_000
+
+/** 轻量化模式：六项状态回满，氧化（脏污）清零 */
+export function fillStatsForLightMode(save: PetSave): void {
+  const cap = statCap(save)
+  save.stats.satiety = cap
+  save.stats.paraffin = cap
+  save.stats.electron = cap
+  save.stats.mood = cap
+  save.stats.bond = cap
+  save.stats.oxidation = 0
+}
+
+export function applyElapsed(
+  save: PetSave,
+  seconds: number,
+  now = Date.now(),
+  countPlaytime = true,
+  opts: { lightMode?: boolean } = {}
+): void {
   if (seconds <= 0) return
   if (!save.counters) save.counters = {}
   const m = seconds / 60
+  const light = opts.lightMode === true
   // 只有「程序开着」的时间才计入累计在线；关闭期间只结算状态掉落
   if (countPlaytime) save.playtimeMs += Math.max(0, seconds) * 1000
   const s = save.stats
   const asleep = save.sleeping
   const slow = asleep ? 0.5 : 1
 
-  s.satiety = clampStat(s.satiety - DECAY_PER_MIN.satiety * m * slow, save)
-  s.paraffin = clampStat(s.paraffin - DECAY_PER_MIN.paraffin * m * slow, save)
-  const oxRate = DECAY_PER_MIN.oxidation * (s.paraffin < 20 ? 2 : 1) * slow
-  s.oxidation = clampStat(s.oxidation + oxRate * m, save)
+  if (!light) {
+    s.satiety = clampStat(s.satiety - DECAY_PER_MIN.satiety * m * slow, save)
+    s.paraffin = clampStat(s.paraffin - DECAY_PER_MIN.paraffin * m * slow, save)
+    const oxRate = DECAY_PER_MIN.oxidation * (s.paraffin < 20 ? 2 : 1) * slow
+    s.oxidation = clampStat(s.oxidation + oxRate * m, save)
 
-  if (asleep) {
-    s.electron = clampStat(s.electron + 0.35 * m, save)
-    s.mood = clampStat(s.mood + 0.05 * m, save)
-  } else {
-    s.electron = clampStat(s.electron - DECAY_PER_MIN.electron * m, save)
+    if (asleep) {
+      s.electron = clampStat(s.electron + 0.35 * m, save)
+      s.mood = clampStat(s.mood + 0.05 * m, save)
+    } else {
+      s.electron = clampStat(s.electron - DECAY_PER_MIN.electron * m, save)
+    }
+    const moodRate = DECAY_PER_MIN.mood * (s.satiety < 20 || s.oxidation > 70 ? 1.5 : 1)
+    if (!asleep) s.mood = clampStat(s.mood - moodRate * m, save)
+    // 好感度缓慢下降（睡觉时同样减半）
+    s.bond = clampStat(s.bond - DECAY_PER_MIN.bond * m * slow, save)
   }
-  const moodRate = DECAY_PER_MIN.mood * (s.satiety < 20 || s.oxidation > 70 ? 1.5 : 1)
-  if (!asleep) s.mood = clampStat(s.mood - moodRate * m, save)
-  // 好感度缓慢下降（睡觉时同样减半）
-  s.bond = clampStat(s.bond - DECAY_PER_MIN.bond * m * slow, save)
 
-  if (save.job && now >= save.job.endAt) {
+  // 活动：把总增益/减益/奖励等分成 n 份（n = 活动分钟数），每满 1 分钟结算一份
+  if (save.job) {
     const job = save.job
-    const mult = rewardMultiplier(levelOf(save.exp))
-    save.money += Math.round(job.coin * mult)
-    save.exp += Math.round(job.exp * mult)
-    s.electron = clamp(s.electron - job.electron)
-    s.satiety = clamp(s.satiety - job.satiety)
-    s.mood = clamp(s.mood + (job.mood ?? 0))
-    save.jobsDone += 1
-    save.counters[`job:${job.id}`] = (save.counters[`job:${job.id}`] ?? 0) + 1
-    save.job = null
+    const steps = Math.max(1, Math.round((job.endAt - job.startAt) / JOB_STEP_MS))
+    const paid = Math.max(0, Math.min(steps, job.paidSteps ?? 0))
+    const reached = Math.min(now, job.endAt)
+    const due = Math.min(steps, Math.max(0, Math.floor((reached - job.startAt) / JOB_STEP_MS)))
+    if (due > paid) {
+      const mult = rewardMultiplier(levelOf(save.exp))
+      const totalCoin = Math.round(job.coin * mult)
+      const totalExp = Math.round(job.exp * mult)
+      for (let k = paid; k < due; k++) {
+        if (!light) {
+          s.electron = clampStat(s.electron - job.electron / steps, save)
+          s.satiety = clampStat(s.satiety - job.satiety / steps, save)
+          s.mood = clampStat(s.mood + (job.mood ?? 0) / steps, save)
+        }
+        save.money += Math.round((totalCoin * (k + 1)) / steps) - Math.round((totalCoin * k) / steps)
+        save.exp += Math.round((totalExp * (k + 1)) / steps) - Math.round((totalExp * k) / steps)
+      }
+      job.paidSteps = due
+    }
+    if (now >= job.endAt) {
+      // 收尾：若因取整等原因还有未结算步数，补齐（状态效果 + 经验/金钱）
+      const rest = steps - Math.max(0, job.paidSteps ?? 0)
+      if (rest > 0) {
+        if (!light) {
+          s.electron = clampStat(s.electron - (job.electron / steps) * rest, save)
+          s.satiety = clampStat(s.satiety - (job.satiety / steps) * rest, save)
+          s.mood = clampStat(s.mood + ((job.mood ?? 0) / steps) * rest, save)
+        }
+        const mult = rewardMultiplier(levelOf(save.exp))
+        const totalCoin = Math.round(job.coin * mult)
+        const totalExp = Math.round(job.exp * mult)
+        const from = steps - rest
+        save.money += totalCoin - Math.round((totalCoin * from) / steps)
+        save.exp += totalExp - Math.round((totalExp * from) / steps)
+        job.paidSteps = steps
+      }
+      save.jobsDone += 1
+      save.counters[`job:${job.id}`] = (save.counters[`job:${job.id}`] ?? 0) + 1
+      save.job = null
+    }
   }
 }
 
@@ -499,14 +559,26 @@ export function statusText(s: Stats, job: Job | null): string {
 }
 
 /** 面板里显示的「每分钟变化」 */
-export function tickRates(s: Stats): Record<StatKey, number> {
+/** 面板里显示的「每分钟变化」（返回值按秒，面板 ×60 显示）；含当前活动的均摊效果 */
+export function tickRates(
+  s: Stats,
+  job: Job | null = null,
+  lightMode = false
+): Record<StatKey, number> {
+  if (lightMode) {
+    return { satiety: 0, paraffin: 0, electron: 0, mood: 0, oxidation: 0, bond: 0 }
+  }
   const oxRate = DECAY_PER_MIN.oxidation * (s.paraffin < 20 ? 2 : 1)
   const moodRate = DECAY_PER_MIN.mood * (s.satiety < 20 || s.oxidation > 70 ? 1.5 : 1)
+  const jobMin = job ? Math.max(1, (job.endAt - job.startAt) / 60_000) : 0
+  const jobSatiety = job ? -job.satiety / jobMin : 0
+  const jobElectron = job ? -job.electron / jobMin : 0
+  const jobMood = job ? (job.mood ?? 0) / jobMin : 0
   return {
-    satiety: -DECAY_PER_MIN.satiety / 60,
+    satiety: (-DECAY_PER_MIN.satiety + jobSatiety) / 60,
     paraffin: -DECAY_PER_MIN.paraffin / 60,
-    electron: -DECAY_PER_MIN.electron / 60,
-    mood: -moodRate / 60,
+    electron: (-DECAY_PER_MIN.electron + jobElectron) / 60,
+    mood: (-moodRate + jobMood) / 60,
     oxidation: oxRate / 60,
     bond: -DECAY_PER_MIN.bond / 60
   }
@@ -523,15 +595,18 @@ export function buy(save: PetSave, itemId: string, qty = 1): ActionResult {
   return { ok: true, message: `买了 ${n} 个${item.name}` }
 }
 
-export function useItem(save: PetSave, itemId: string): ActionResult {
+export function useItem(save: PetSave, itemId: string, opts: { lightMode?: boolean } = {}): ActionResult {
   const item = itemById(itemId)
   if (!item) return { ok: false, message: '没有这件商品' }
   const count = save.inventory[itemId] ?? 0
   if (count <= 0) return { ok: false, message: '背包里没有了' }
   save.inventory[itemId] = count - 1
-  const factor = item.liked ? 1.2 : 1
-  for (const [k, v] of Object.entries(item.effects)) {
-    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor), save)
+  // 轻量化模式下使用物品不影响六项状态（自定义物品同样），只结算经验
+  if (!opts.lightMode) {
+    const factor = item.liked ? 1.2 : 1
+    for (const [k, v] of Object.entries(item.effects)) {
+      save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor), save)
+    }
   }
   save.exp += item.exp ?? Math.min(15, Math.max(2, Math.round(item.price / 4)))
   return {
