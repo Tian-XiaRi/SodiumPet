@@ -1481,3 +1481,26 @@
   background: #e3f3e8;
   color: #1f7a3d;
 }
+
+/* 日间模式：面板内所有滚动条统一为灰色（与编辑模式的观感一致），夜间保持原深色 */
+[data-theme='day'] .panel ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+[data-theme='day'] .panel ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-theme='day'] .panel ::-webkit-scrollbar-thumb {
+  background: #b9c3d3;
+  border-radius: 4px;
+}
+
+[data-theme='day'] .panel ::-webkit-scrollbar-thumb:hover {
+  background: #9aa7bb;
+}
+
+[data-theme='day'] .panel ::-webkit-scrollbar-corner {
+  background: transparent;
+}
